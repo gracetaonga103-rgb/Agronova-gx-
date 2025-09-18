@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AGRONOVA GX | Precision Farming</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'gx-teal': '#2dd4bf',
+            'gx-amber': '#f59e0b',
+            'gx-dark': '#0f172a',
+            'gx-green': '#10b981',
+          },
+          animation: {
+            'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    
+    body {
+      background: linear-gradient(135deg, #0f172a, #020617);
+      min-height: 100vh;
+      font-family: 'Inter', sans-serif;
+    }
+    .bg-glass {
+      background: rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(45, 212, 191, 0.2);
+    }
+    .update-card {
+      transition: all 0.3s ease;
+    }
+    .update-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 10px 15px -3px rgba(13, 148, 136, 0.3);
+    }
+    .calendar-day.active {
+      background: #0d9488;
+      color: white;
+    }
+    .calendar-day.event {
+      position: relative;
+    }
+    .calendar-day.event::after {
+      content: '';
+      position: absolute;
+      bottom: 2px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #f59e0b;
+    }
+    .nav-item.active {
+      color: #2dd4bf;
+      background: rgba(45, 212, 191, 0.1);
+      border-radius: 0.5rem;
+    }
+    .progress-bar {
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #2dd4bf, #10b981);
+      border-radius: 3px;
+      transition: width 0.5s ease;
+    }
+
+    /* Modal styling (matches the app aesthetic) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2,6,23,0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+    }
+    .modal {
+      width: 90%;
+      max-width: 420px;
+      background: rgba(15,23,42,0.95);
+      border: 1px solid rgba(45,212,191,0.12);
+      padding: 1rem;
+      border-radius: 0.75rem;
+      color: #e6eef6;
+      box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+    }
+    .modal h3 { font-weight: 600; margin-bottom: 0.5rem; }
+    .modal label { font-size: 0.85rem; color: #cbd5e1; display: block; margin-bottom: 0.25rem; }
+    .modal input[type="text"] {
+      width: 100%;
+      padding: 0.5rem 0.6rem;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.04);
+      color: #e6eef6;
+      border-radius: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+    .modal .modal-actions {
+      display:flex;
+      gap:0.5rem;
+      justify-content:flex-end;
+      margin-top:0.5rem;
+    }
+    .btn {
+      padding: 0.45rem 0.75rem;
+      border-radius: 0.5rem;
+      font-size: 0.9rem;
+      cursor: pointer;
+      border: none;
+    }
+    .btn-primary {
+      background: #2dd4bf;
+      color: #082226;
+      font-weight: 600;
+    }
+    .btn-ghost {
+      background: rgba(255,255,255,0.03);
+      color: #e6eef6;
+    }
+    .event-color-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      display:inline-block;
+      margin-right:0.5rem;
+      vertical-align: middle;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    .events-list-small { display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.5rem; }
+    .events-chip {
+      background: rgba(255,255,255,0.03);
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.25rem;
+      font-size: 0.8rem;
+      display:flex;
+      gap:0.4rem;
+      align-items:center;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center p-4 text-slate-100 font-sans pb-24">
+  <!-- Header with GX Logo -->
+  <div class="w-full max-w-md mb-6 bg-glass p-6 rounded-2xl shadow-lg text-center">
+    <div class="flex flex-col items-center">
+      <!-- Animated SVG GX Logo -->
+      <svg width="80" height="80" viewBox="0 0 120 120" class="mb-3 animate-pulse-slow">
+        <defs>
+          <linearGradient id="gxGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#2dd4bf" />
+            <stop offset="100%" stop-color="#f59e0b" />
+          </linearGradient>
+        </defs>
+        <path d="M60 15C85 15,105 35,105 60C105 85,85 105,60 105C35 105,15 85,15 60C15 35,35 15,60 15Z" 
+              fill="none" stroke="url(#gxGradient)" stroke-width="8" stroke-linejoin="round"/>
+        <path d="M40 40L80 40M50 50L70 50M40 60L80 60M50 70L70 70" 
+              stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      
+      <h1 class="text-3xl font-bold">
+        <span class="text-slate-100">AGRO</span>
+        <span class="text-gx-teal">NOVA</span>
+        <span class="text-gx-amber font-mono">GX</span>
+      </h1>
+      <p class="text-slate-300 text-sm mt-2">Today: <span id="current-date" class="font-medium">Loading...</span></p>
+    </div>
+  </div>
+
+  <!-- Real-Time Updates Section -->
+  <div class="w-full max-w-md space-y-4 mb-8">
+    <!-- Weather Card (live integration) -->
+    <div class="bg-glass update-card p-5 rounded-xl">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-lg font-semibold text-gx-teal flex items-center">
+          <i class="fas fa-cloud-sun mr-2 text-xl"></i>
+          Weather Update
+        </h2>
+        <div class="flex items-center">
+          <span id="weather-location" class="text-xs bg-slate-700 px-2 py-1 rounded mr-2">Detecting...</span>
+          <i id="refresh-weather" class="fas fa-sync-alt text-xs text-slate-400 cursor-pointer hover:text-gx-teal"></i>
+        </div>
+      </div>
+      <div class="flex items-center justify-between">
+        <div class="flex items-center">
+          <div id="weather-temp" class="text-5xl font-light">26°<span class="text-3xl">C</span></div>
+          <i id="weather-humidity" class="fas fa-tint ml-4 text-blue-400 text-xl" title="Humidity: 65%"></i>
+          <i id="weather-wind" class="fas fa-wind ml-2 text-blue-300 text-xl" title="Wind: 12 km/h"></i>
+        </div>
+        <div class="text-right">
+          <p id="weather-highlow" class="text-sm">H: 30° L: 18°</p>
+          <p id="weather-desc" class="text-sm text-slate-300">Partly Cloudy</p>
+          <p class="text-xs mt-1">Updated: <span id="weather-time">Just now</span></p>
+        </div>
+      </div>
+      <div class="mt-4">
+        <div class="progress-bar">
+          <div id="weather-rain" class="progress-fill" style="width: 65%"></div>
+        </div>
+        <div class="flex justify-between text-xs mt-1">
+          <span>Rain Probability</span>
+          <span id="rain-text">65%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Market Prices Card -->
+    <div class="bg-glass update-card p-5 rounded-xl">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-lg font-semibold text-gx-teal flex items-center">
+          <i class="fas fa-chart-line mr-2 text-xl"></i>
+          Market Prices
+        </h2>
+        <div class="flex items-center">
+          <span class="text-xs bg-slate-700 px-2 py-1 rounded mr-2">Today</span>
+          <i class="fas fa-ellipsis-v text-xs text-slate-400 cursor-pointer hover:text-gx-teal"></i>
+        </div>
+      </div>
+      <div class="space-y-3">
+        <div class="flex justify-between items-center text-sm">
+          <div class="flex items-center">
+            <i class="fas fa-seedling text-gx-green mr-2"></i>
+            <span>Maize (50kg)</span>
+          </div>
+          <div class="flex items-center">
+            <span class="font-medium">ZMW 320</span>
+            <i class="fas fa-arrow-up text-xs text-green-400 ml-1"></i>
+          </div>
+        </div>
+        <div class="flex justify-between items-center text-sm">
+          <div class="flex items-center">
+            <i class="fas fa-leaf text-amber-500 mr-2"></i>
+            <span>Soybeans (50kg)</span>
+          </div>
+          <div class="flex items-center">
+            <span class="font-medium">ZMW 480</span>
+            <i class="fas fa-arrow-down text-xs text-red-400 ml-1"></i>
+          </div>
+        </div>
+        <div class="flex justify-between items-center text-sm">
+          <div class="flex items-center">
+            <i class="fas fa-sun text-yellow-400 mr-2"></i>
+            <span>Sunflower (50kg)</span>
+          </div>
+          <div class="flex items-center">
+            <span class="font-medium">ZMW 410</span>
+            <i class="fas fa-equals text-xs text-gray-400 ml-1"></i>
+          </div>
+        </div>
+      </div>
+      <p class="text-xs mt-3 text-slate-300 flex items-center">
+        <i class="fas fa-database mr-1"></i> Source: Zambia National Farmers Union (Updated hourly)
+      </p>
+    </div>
+
+    <!-- Farming Calendar (dynamic, clickable) -->
+    <div class="bg-glass update-card p-5 rounded-xl">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-lg font-semibold text-gx-teal flex items-center">
+          <i class="fas fa-calendar-alt mr-2 text-xl"></i>
+          Farming Calendar
+        </h2>
+        <div>
+          <span id="calendar-month-year" class="text-xs bg-slate-700 px-2 py-1 rounded">Loading...</span>
+        </div>
+      </div>
+      <div class="grid grid-cols-7 gap-1 mb-2 text-xs">
+        <div class="text-center py-1 text-slate-400">Sun</div>
+        <div class="text-center py-1 text-slate-400">Mon</div>
+        <div class="text-center py-1 text-slate-400">Tue</div>
+        <div class="text-center py-1 text-slate-400">Wed</div>
+        <div class="text-center py-1 text-slate-400">Thu</div>
+        <div class="text-center py-1 text-slate-400">Fri</div>
+        <div class="text-center py-1 text-slate-400">Sat</div>
+      </div>
+      <div id="calendar-days" class="grid grid-cols-7 gap-1 text-sm">
+        <!-- JS injects day cells here -->
+      </div>
+
+      <div class="mt-4 space-y-2" id="calendar-events-list">
+        <!-- Today / event summaries injected here -->
+      </div>
+    </div>
+    
+    <!-- Soil Health Card (unchanged) -->
+    <div class="bg-glass update-card p-5 rounded-xl">
+      <h2 class="text-lg font-semibold text-gx-teal flex items-center mb-3">
+        <i class="fas fa-seedling mr-2 text-xl"></i>
+        Soil Health Monitoring
+      </h2>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="bg-slate-800 p-3 rounded-lg">
+          <div class="flex justify-between items-center mb-1">
+            <span class="text-xs text-slate-300">Moisture</span>
+            <span class="text-xs font-medium">62%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width: 69%"></div>
+          </div>
+        </div>
+        <div class="bg-slate-800 p-3 rounded-lg">
+          <div class="flex justify-between items-center mb-1">
+            <span class="text-xs text-slate-300">Nitrogen</span>
+            <span class="text-xs font-medium">45%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width: 45%"></div>
+          </div>
+        </div>
+        <div class="bg-slate-800 p-3 rounded-lg">
+          <div class="flex justify-between items-center mb-1">
+            <span class="text-xs text-slate-300">pH Level</span>
+            <span class="text-xs font-medium">6.8</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width: 68%"></div>
+          </div>
+        </div>
+        <div class="bg-slate-800 p-3 rounded-lg">
+          <div class="flex justify-between items-center mb-1">
+            <span class="text-xs text-slate-300">Organic Matter</span>
+            <span class="text-xs font-medium">3.2%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width: 32%"></div>
+          </div>
+        </div>
+      </div>
+      <button class="w-full mt-4 bg-gx-teal text-gx-dark py-2 rounded-lg text-sm font-medium hover:bg-opacity-90 transition">
+        <i class="fas fa-plus-circle mr-1"></i> Add Soil Test
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation with GX Badge (unchanged) -->
+  <!-- Navigation links to All pages -->
+  <div class="fixed bottom-0 left-0 right-0 bg-slate-800 py-3 px-4 shadow-2xl">
+    <div class="relative flex justify-around max-w-md mx-auto">
+      <!-- GX Edition Badge -->
+      <div class="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-gradient-to-r from-gx-teal to-gx-green text-white text-xs px-3 py-1 rounded-full font-medium shadow-lg">
+        <i class="fas fa-bolt mr-1"></i> GX EDITION
+      </div>
+      
+      <!-- Nav Items -->
+      <a href="index.html" class="flex flex-col items-center text-gx-teal p-2 rounded-lg w-16 nav-item active">
+        <i class="fas fa-home text-xl"></i>
+        <span class="text-xs mt-1">Home</span>
+      </a>
+      <a href="pest.html" class="flex flex-col items-center text-slate-300 p-2 rounded-lg w-16 nav-item">
+        <i class="fas fa-bug text-xl"></i>
+        <span class="text-xs mt-1">Pests</span>
+      </a>
+      <a href="market.html" class="flex flex-col items-center text-slate-300 p-2 rounded-lg w-16 nav-item">
+        <i class="fas fa-shopping-basket text-xl"></i>
+        <span class="text-xs mt-1">Market</span>
+      </a>
+      <a href="agro-learn.html" class="flex flex-col items-center text-slate-300 p-2 rounded-lg w-16 nav-item">
+        <i class="fas fa-graduation-cap text-xl"></i>
+        <span class="text-xs mt-1">Learn</span>
+      </a>
+      <a href="profile.html" class="flex flex-col items-center text-slate-300 p-2 rounded-lg w-16 nav-item">
+        <i class="fas fa-user text-xl"></i>
+        <span class="text-xs mt-1">Profile</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Modal container (hidden by default) -->
+  <div id="modal-root" style="display:none;"></div>
+
+  <script>
+    // Maintain original date display
+    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    document.getElementById('current-date').textContent = new Date().toLocaleDateString('en-ZM', options);
+
+    // ---------------------------
+    // Weather integration
+    // ---------------------------
+    const apiKey = "719ac96f5075d74b1d7955398c833b31";
+    let lastKnownCoords = null;
+    let refreshIntervalId = null;
+
+    function updateWeatherTime() {
+      const now = new Date();
+      const el = document.getElementById('weather-time');
+      if (el) el.textContent = `${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}`;
+    }
+
+    async function fetchWeather(lat, lon) {
+      try {
+        lastKnownCoords = { lat, lon };
+        const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=metric&appid=${apiKey}`);
+        const data = await res.json();
+
+        document.getElementById('weather-temp').innerHTML = `${Math.round(data.main.temp)}°<span class="text-3xl">C</span>`;
+        document.getElementById('weather-location').textContent = `${data.name}, ${data.sys.country}`;
+        document.getElementById('weather-humidity').setAttribute('title', `Humidity: ${data.main.humidity}%`);
+        document.getElementById('weather-wind').setAttribute('title', `Wind: ${data.wind.speed} km/h`);
+        document.getElementById('weather-highlow').textContent = `H: ${Math.round(data.main.temp_max)}° L: ${Math.round(data.main.temp_min)}°`;
+        document.getElementById('weather-desc').textContent = data.weather[0].description.replace(/\b\w/g, c => c.toUpperCase());
+
+        let rainProb = 0;
+        if (data.rain && data.rain["1h"]) {
+          rainProb = Math.min(100, Math.round(data.rain["1h"] * 20));
+        }
+        document.getElementById('weather-rain').style.width = `${rainProb}%`;
+        document.getElementById('rain-text').textContent = `${rainProb}%`;
+
+        updateWeatherTime();
+      } catch (err) {
+        console.error('Weather fetch error:', err);
+      }
+    }
+
+    async function detectLocationByIPAndFetch() {
+      try {
+        const r = await fetch('https://ipapi.co/json/');
+        const loc = await r.json();
+        if (loc && loc.latitude && loc.longitude) {
+          fetchWeather(loc.latitude, loc.longitude);
+        } else {
+          fetchWeather(-15.3875, 28.3228); // Lusaka fallback
+        }
+      } catch (err) {
+        console.warn('IP detect failed, fallback to Lusaka', err);
+        fetchWeather(-15.3875, 28.3228);
+      }
+    }
+
+    // Kick off quick IP detection
+    detectLocationByIPAndFetch();
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          // fetch and set interval at 60s using the more accurate coords
+          fetchWeather(pos.coords.latitude, pos.coords.longitude);
+          if (refreshIntervalId) clearInterval(refreshIntervalId);
+          refreshIntervalId = setInterval(() => {
+            if (lastKnownCoords) fetchWeather(lastKnownCoords.lat, lastKnownCoords.lon);
+            else detectLocationByIPAndFetch();
+          }, 60000);
+        },
+        err => {
+          console.warn('Geolocation denied/unavailable:', err);
+          if (refreshIntervalId) clearInterval(refreshIntervalId);
+          refreshIntervalId = setInterval(() => detectLocationByIPAndFetch(), 60000);
+        }
+      );
+    } else {
+      refreshIntervalId = setInterval(() => detectLocationByIPAndFetch(), 60000);
+    }
+
+    document.getElementById('refresh-weather').addEventListener('click', () => {
+      if (lastKnownCoords) fetchWeather(lastKnownCoords.lat, lastKnownCoords.lon);
+      else detectLocationByIPAndFetch();
+    });
+
+    // ---------------------------
+    // Dynamic calendar + editable events (stored in localStorage)
+    // ---------------------------
+    (function calendarModule() {
+      const calendarDaysEl = document.getElementById('calendar-days');
+      const monthYearEl = document.getElementById('calendar-month-year');
+      const eventsListEl = document.getElementById('calendar-events-list');
+      const modalRoot = document.getElementById('modal-root');
+
+      // Annual events (repeat each year); month numbers are 1-12
+      const defaultAnnualEvents = [
+        { id: 'soil-prep', title: 'Soil Preparation Day', month: 8, day: 10, color: '#14b8a6' }, // Aug 10
+        { id: 'maize-window', title: 'Maize Planting Window', month: 7, dayStart: 10, dayEnd: 15, color: '#f59e0b' } // Jul 10-15
+      ];
+
+      // Storage key
+      const STORAGE_KEY = 'agronova_calendar_events_v1';
+
+      // Load stored events, merge with defaults if not present
+      function loadEvents() {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        let stored = raw ? JSON.parse(raw) : {};
+        // stored: { "YYYY-MM-DD": [{id, title, color}] }
+        // ensure defaults exist for current year (annual events)
+        return stored || {};
+      }
+
+      function saveEvents(obj) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+      }
+
+      // Helper: date key YYYY-MM-DD
+      function dateKey(year, monthIndex, day) {
+        const mm = String(monthIndex + 1).padStart(2, '0');
+        const dd = String(day).padStart(2, '0');
+        return `${year}-${mm}-${dd}`;
+      }
+
+      // Add event to a specific date
+      function addEventToDate(year, monthIndex, day, eventObj) {
+        const key = dateKey(year, monthIndex, day);
+        const evs = events[key] || [];
+        evs.push(eventObj);
+        events[key] = evs;
+        saveEvents(events);
+      }
+
+      // Remove a single event by index from date
+      function removeEventFromDate(year, monthIndex, day, index) {
+        const key = dateKey(year, monthIndex, day);
+        if (!events[key]) return;
+        events[key].splice(index, 1);
+        if (events[key].length === 0) delete events[key];
+        saveEvents(events);
+      }
+
+      // Merge default annual events into UI without overwriting user changes.
+      // Defaults are not saved to localStorage as fixed entries; we show them if no user event exists.
+      function getEventsForDate(year, monthIndex, day) {
+        const key = dateKey(year, monthIndex, day);
+        const out = [];
+        // user events
+        if (events[key]) {
+          for (const e of events[key]) out.push(e);
+        }
+        // defaults if applicable
+        for (const def of defaultAnnualEvents) {
+          if (def.day && def.month - 1 === monthIndex && def.day === day) {
+            // ensure not duplicated if user created identical event (we don't de-dup aggressively)
+            out.push({ id: def.id, title: def.title, color: def.color, isDefault: true });
+          } else if (def.dayStart && def.dayEnd && def.month - 1 === monthIndex && day >= def.dayStart && day <= def.dayEnd) {
+            out.push({ id: def.id, title: def.title, color: def.color, isDefault: true });
+          }
+        }
+        return out;
+      }
+
+      // Render month function
+      function renderMonth(year, monthIndex) {
+        calendarDaysEl.innerHTML = '';
+        eventsListEl.innerHTML = '';
+
+        const firstDay = new Date(year, monthIndex, 1);
+        const startWeekday = firstDay.getDay(); // 0-6
+        const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+
+        // leading prev-month muted days
+        for (let i = 0; i < startWeekday; i++) {
+          const dayNum = new Date(year, monthIndex, 0).getDate() - (startWeekday - 1) + i;
+          const div = document.createElement('div');
+          div.className = 'text-center py-1 text-slate-400';
+          div.textContent = dayNum;
+          calendarDaysEl.appendChild(div);
+        }
+
+        const today = new Date();
+        const tY = today.getFullYear(), tM = today.getMonth(), tD = today.getDate();
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const div = document.createElement('div');
+          div.className = 'text-center py-1 calendar-day';
+          div.textContent = d;
+
+          const evs = getEventsForDate(year, monthIndex, d);
+          if (evs.length > 0) div.classList.add('event');
+
+          if (year === tY && monthIndex === tM && d === tD) {
+            div.classList.add('active');
+          }
+
+          // small events chips display inside day cell (small)
+          if (evs.length > 0) {
+            const chips = document.createElement('div');
+            chips.className = 'events-list-small mt-1 justify-center';
+            evs.slice(0, 2).forEach(ev => {
+              const chip = document.createElement('div');
+              chip.className = 'events-chip';
+              const dot = document.createElement('span');
+              dot.className = 'event-color-dot';
+              dot.style.backgroundColor = ev.color || '#f59e0b';
+              chip.appendChild(dot);
+              const t = document.createElement('span');
+              t.textContent = ev.title.length > 12 ? ev.title.slice(0, 11) + '…' : ev.title;
+              chip.appendChild(t);
+              chips.appendChild(chip);
+            });
+            div.appendChild(chips);
+          }
+
+          // click handler to open modal for this day
+          (function(year, monthIndex, d) {
+            div.addEventListener('click', () => openDayModal(year, monthIndex, d));
+          })(new Date(year, monthIndex).getFullYear(), monthIndex, d);
+
+          calendarDaysEl.appendChild(div);
+        }
+
+        // trailing next-month muted days fill to multiple of 7
+        const totalCells = startWeekday + daysInMonth;
+        const nextFill = (7 - (totalCells % 7)) % 7;
+        for (let n = 1; n <= nextFill; n++) {
+          const div = document.createElement('div');
+          div.className = 'text-center py-1 text-slate-400';
+          div.textContent = n;
+          calendarDaysEl.appendChild(div);
+        }
+
+        // update header
+        const monthNames = [
+          'January','February','March','April','May','June',
+          'July','August','September','October','November','December'
+        ];
+        monthYearEl.textContent = `${monthNames[monthIndex]} ${year}`;
+
+        // Build event summaries for the month (includes defaults & user events)
+        buildEventsSummary(year, monthIndex);
+      }
+
+      function buildEventsSummary(year, monthIndex) {
+        eventsListEl.innerHTML = '';
+        const monthNames = [
+          'January','February','March','April','May','June',
+          'July','August','September','October','November','December'
+        ];
+        // Find default events in this month
+        defaultAnnualEvents.forEach(ev => {
+          if (ev.day && ev.month - 1 === monthIndex) {
+            eventsListEl.appendChild(createEventSummary(ev.title, `${monthNames[ev.month-1]} ${ev.day}`, ev.color));
+          } else if (ev.dayStart && ev.dayEnd && ev.month - 1 === monthIndex) {
+            eventsListEl.appendChild(createEventSummary(ev.title, `${monthNames[ev.month-1]} ${ev.dayStart}-${ev.dayEnd}`, ev.color));
+          }
+        });
+
+        // Also show user events that fall in this month
+        Object.keys(events).forEach(key => {
+          // key format YYYY-MM-DD
+          const [y, m, d] = key.split('-').map(Number);
+          if (y === year && (m - 1) === monthIndex) {
+            const evs = events[key];
+            evs.forEach(ev => {
+              eventsListEl.appendChild(createEventSummary(ev.title, `${year}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`, ev.color));
+            });
+          }
+        });
+
+        // Show today's box if today's date has any events (default or user)
+        const now = new Date();
+        const todays = getEventsForDate(now.getFullYear(), now.getMonth(), now.getDate());
+        if (todays.length > 0) {
+          const todayBox = createTodayBox(todays);
+          eventsListEl.insertBefore(todayBox, eventsListEl.firstChild);
+        } else {
+          // Original UI had a "Today: Soil Preparation Day" static message — we display today's date as neutral
+          const neutral = document.createElement('div');
+          neutral.className = 'flex items-center text-sm p-2 bg-slate-800 rounded-lg';
+          const dot = document.createElement('div');
+          dot.className = 'w-2 h-2 bg-teal-500 rounded-full mr-2';
+          neutral.appendChild(dot);
+          const span = document.createElement('span');
+          span.textContent = `Today: ${now.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}`;
+          neutral.appendChild(span);
+          const icon = document.createElement('i');
+          icon.className = 'fas fa-bell ml-auto text-xs text-gx-amber';
+          neutral.appendChild(icon);
+          eventsListEl.insertBefore(neutral, eventsListEl.firstChild);
+        }
+      }
+
+      function createEventSummary(title, subtitle, color) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex items-center text-sm p-2 bg-slate-800 rounded-lg';
+        const dot = document.createElement('div');
+        dot.className = 'w-2 h-2 rounded-full mr-2';
+        dot.style.backgroundColor = color || '#14b8a6';
+        wrapper.appendChild(dot);
+        const span = document.createElement('span');
+        span.textContent = `${title} — ${subtitle}`;
+        wrapper.appendChild(span);
+        const icon = document.createElement('i');
+        icon.className = 'fas fa-clock ml-auto text-xs text-slate-400';
+        wrapper.appendChild(icon);
+        return wrapper;
+      }
+
+      function createTodayBox(evList) {
+        const container = document.createElement('div');
+        container.className = 'flex items-center text-sm p-2 bg-slate-800 rounded-lg';
+        const dot = document.createElement('div');
+        dot.className = 'w-2 h-2 bg-teal-500 rounded-full mr-2';
+        container.appendChild(dot);
+        const span = document.createElement('span');
+        span.textContent = evList.map(e => e.title).join(', ');
+        container.appendChild(span);
+        const bell = document.createElement('i');
+        bell.className = 'fas fa-bell ml-auto text-xs text-gx-amber';
+        container.appendChild(bell);
+        return container;
+      }
+
+      // Modal utilities
+      function openModal(contentHtml) {
+        modalRoot.innerHTML = '';
+        const backdrop = document.createElement('div');
+        backdrop.className = 'modal-backdrop';
+        const modal = document.createElement('div');
+        modal.className = 'modal';
+        modal.innerHTML = contentHtml;
+        backdrop.appendChild(modal);
+        modalRoot.appendChild(backdrop);
+        modalRoot.style.display = 'block';
+
+        // close on backdrop click (outside modal)
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) closeModal();
+        });
+      }
+      function closeModal() {
+        modalRoot.style.display = 'none';
+        modalRoot.innerHTML = '';
+      }
+
+      // Modal for a day: list events (if any) and form to add new event
+      function openDayModal(year, monthIndex, day) {
+        const key = dateKey(year, monthIndex, day);
+        const currentEvents = events[key] ? events[key].slice() : [];
+        // Include default annual events for UI display, but careful not to allow removing default events unless user removes by adding a custom event to override (we will allow user to remove visible default by explicitly "Hide default" action)
+        const defaults = [];
+        defaultAnnualEvents.forEach(def => {
+          if (def.day && def.month - 1 === monthIndex && def.day === day) defaults.push({ title: def.title, color: def.color, isDefault: true, defId: def.id });
+          if (def.dayStart && def.dayEnd && def.month - 1 === monthIndex && day >= def.dayStart && day <= def.dayEnd) defaults.push({ title: def.title, color: def.color, isDefault: true, defId: def.id });
+        });
+
+        // Build modal content
+        let html = `<h3>Events for ${monthIndex+1}/${day}/${year}</h3>`;
+        html += `<div id="modal-existing-events" style="max-height:200px; overflow:auto; margin-top:0.5rem;">`;
+        if (currentEvents.length === 0 && defaults.length === 0) {
+          html += `<div style="color:#cbd5e1; font-size:0.9rem;">No events for this day.</div>`;
+        } else {
+          // user events
+          currentEvents.forEach((ev, idx) => {
+            html += `<div class="flex items-center justify-between" style="margin-top:0.35rem;">` +
+                    `<div style="display:flex;align-items:center;"><span class="event-color-dot" style="background:${ev.color || '#f59e0b'}"></span><span style="font-size:0.95rem">${ev.title}</span></div>` +
+                    `<div><button data-ev-index="${idx}" class="btn btn-ghost modal-remove-btn" style="padding:0.25rem 0.4rem;">Remove</button></div>` +
+                    `</div>`;
+          });
+          // default events (showed, allow "hide default" to insert a marker in localStorage that hides it)
+          defaults.forEach((dev, idx) => {
+            // Check if default is hidden in storage (we implement a hideDefault map stored separately)
+            html += `<div class="flex items-center justify-between" style="margin-top:0.35rem;">` +
+                    `<div style="display:flex;align-items:center;"><span class="event-color-dot" style="background:${dev.color}"></span><span style="font-size:0.95rem">${dev.title} (default)</span></div>` +
+                    `<div><button data-def-id="${dev.defId}" class="btn btn-ghost modal-hide-default-btn" style="padding:0.25rem 0.4rem;">Hide</button></div>` +
+                    `</div>`;
+          });
+        }
+        html += `</div>`;
+
+        // add new event form
+        html += `<div style="margin-top:0.6rem;">` +
+                `<label>Event title</label>` +
+                `<input id="modal-event-title" type="text" placeholder="e.g. Soil test" />` +
+                `<label>Color</label>` +
+                `<div style="display:flex; gap:0.5rem; margin-top:0.25rem;">` +
+                `<button data-color="#14b8a6" class="color-btn btn btn-ghost" title="Teal"><span class="event-color-dot" style="background:#14b8a6"></span></button>` +
+                `<button data-color="#f59e0b" class="color-btn btn btn-ghost" title="Amber"><span class="event-color-dot" style="background:#f59e0b"></span></button>` +
+                `<button data-color="#60a5fa" class="color-btn btn btn-ghost" title="Blue"><span class="event-color-dot" style="background:#60a5fa"></span></button>` +
+                `<button data-color="#ef4444" class="color-btn btn btn-ghost" title="Red"><span class="event-color-dot" style="background:#ef4444"></span></button>` +
+                `</div>` +
+                `</div>`;
+
+        html += `<div class="modal-actions" style="margin-top:0.6rem;">` +
+                `<button id="modal-cancel" class="btn btn-ghost">Cancel</button>` +
+                `<button id="modal-add" class="btn btn-primary">Add Event</button>` +
+                `</div>`;
+
+        openModal(html);
+
+        // Wire up modal buttons
+        document.getElementById('modal-cancel').addEventListener('click', closeModal);
+
+        // color selection
+        let chosenColor = '#14b8a6';
+        modalRoot.querySelectorAll('.color-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            chosenColor = btn.getAttribute('data-color');
+            // highlight selected visually (small)
+            modalRoot.querySelectorAll('.color-btn').forEach(b => b.style.opacity = '0.6');
+            btn.style.opacity = '1';
+          });
+        });
+
+        // add event
+        document.getElementById('modal-add').addEventListener('click', () => {
+          const titleInput = modalRoot.querySelector('#modal-event-title');
+          const title = titleInput.value && titleInput.value.trim();
+          if (!title) {
+            titleInput.focus();
+            return;
+          }
+          // create event object
+          const evObj = { id: 'u-' + Date.now(), title, color: chosenColor };
+          addEventToDate(year, monthIndex, day, evObj);
+          closeModal();
+          // re-render month to show the new event
+          renderMonth(year, monthIndex);
+        });
+
+        // remove user events buttons
+        modalRoot.querySelectorAll('.modal-remove-btn').forEach(b => {
+          b.addEventListener('click', () => {
+            const idx = parseInt(b.getAttribute('data-ev-index'), 10);
+            removeEventFromDate(year, monthIndex, day, idx);
+            closeModal();
+            renderMonth(year, monthIndex);
+          });
+        });
+
+        // hide default event (store hidden defaults map)
+        modalRoot.querySelectorAll('.modal-hide-default-btn').forEach(b => {
+          b.addEventListener('click', () => {
+            const defId = b.getAttribute('data-def-id');
+            // Mark default as hidden for this date by storing a stub event with special flag
+            // Implementation: savedHiddenDefaults is an object keyed by defId and keyed by date
+            const hiddenKey = 'agronova_hidden_defaults_v1';
+            const raw = localStorage.getItem(hiddenKey);
+            let hidden = raw ? JSON.parse(raw) : {};
+            const date = dateKey(year, monthIndex, day);
+            hidden[date] = hidden[date] || [];
+            if (!hidden[date].includes(defId)) hidden[date].push(defId);
+            localStorage.setItem(hiddenKey, JSON.stringify(hidden));
+            closeModal();
+            renderMonth(year, monthIndex);
+          });
+        });
+      }
+
+      // global events store
+      const events = loadEvents();
+
+      // tweak getEventsForDate to respect hidden defaults
+      const hiddenDefaultsKey = 'agronova_hidden_defaults_v1';
+      function getHiddenDefaultsForDate(year, monthIndex, day) {
+        const raw = localStorage.getItem(hiddenDefaultsKey);
+        if (!raw) return [];
+        const hidden = JSON.parse(raw);
+        const k = dateKey(year, monthIndex, day);
+        return hidden[k] || [];
+      }
+
+      // override previous getEventsForDate (redefine)
+      function getEventsForDate(year, monthIndex, day) {
+        const key = dateKey(year, monthIndex, day);
+        const out = [];
+        // user events
+        if (events[key]) {
+          for (const e of events[key]) out.push(e);
+        }
+        // defaults if applicable and not hidden
+        const hidden = getHiddenDefaultsForDate(year, monthIndex, day);
+        for (const def of defaultAnnualEvents) {
+          if (def.day && def.month - 1 === monthIndex && def.day === day) {
+            if (!hidden.includes(def.id)) out.push({ id: def.id, title: def.title, color: def.color, isDefault: true });
+          } else if (def.dayStart && def.dayEnd && def.month - 1 === monthIndex && day >= def.dayStart && day <= def.dayEnd) {
+            if (!hidden.includes(def.id)) out.push({ id: def.id, title: def.title, color: def.color, isDefault: true });
+          }
+        }
+        return out;
+      }
+
+      // expose some functions to outer scope if needed (not necessary)
+      // initialize to current month
+      const now = new Date();
+      renderMonth(now.getFullYear(), now.getMonth());
+
+      // allow navigation later (not requested, but keep hooks if wanted)
+      // e.g., you could add prev/next month buttons and call renderMonth accordingly
+
+    })();
+
+    // keep original click effect for update-card
+    document.querySelectorAll('.update-card').forEach(card => {
+      card.addEventListener('click', function() {
+        this.style.transform = 'translateY(-2px)';
+        setTimeout(() => {
+          this.style.transform = '';
+        }, 200);
+      });
+    });
+
+    // Stop pulse animation after load (unchanged)
+    setTimeout(() => {
+      document.querySelector('svg').classList.remove('animate-pulse-slow');
+    }, 2000);
+  </script>
+  <script>
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("service-worker.js")
+      .then(() => console.log("Service Worker Registered"))
+      .catch(err => console.log("Service Worker registration failed: ", err));
+  }
+</script>
+</body>
+</html>

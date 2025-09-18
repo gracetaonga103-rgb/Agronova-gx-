@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AGRONOVA GX | AgroLearn</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+  <style>
+    :root{
+      --gx-teal: #2dd4bf;
+      --gx-amber: #f59e0b;
+      --gx-dark: #0f172a;
+      --gx-green: #10b981;
+    }
+    body{
+      background: linear-gradient(135deg, var(--gx-dark), #020617);
+      color: #e6eef6;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: 96px; /* make room for bottom nav */
+    }
+    .bg-glass {
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(45, 212, 191, 0.08);
+      border-radius: 12px;
+    }
+    .tab-btn.active { background: rgba(45,212,191,0.08); color: var(--gx-teal); border-bottom: 2px solid var(--gx-teal); }
+    .thumb { width:100%; height:180px; object-fit:cover; border-radius:8px; background:#0b1116; }
+    .severity-bar { height:8px; border-radius:6px; background: rgba(255,255,255,0.06); overflow:hidden;}
+    .severity-fill { height:100%; background: linear-gradient(90deg,var(--gx-amber),#ff6b6b); width:0%; border-radius:6px; }
+    .btn { -webkit-tap-highlight-color: transparent; }
+    .max-w-mobile { max-width: 760px; margin: 0 auto; }
+    @media (max-width:640px){ .grid-2 { grid-template-columns: 1fr; } }
+    .modal-center { display:flex; align-items:center; justify-content:center; }
+    .hidden-el { display:none !important; }
+    .result-correct { border-left: 4px solid var(--gx-green); }
+    .result-wrong { border-left: 4px solid #ff6b6b; }
+    /* subtle modal animation to match original aesthetic */
+    .modal-anim { transform: translateY(8px); opacity: 0; transition: transform .18s ease, opacity .18s ease; }
+    .modal-open .modal-anim { transform: translateY(0); opacity: 1; }
+    .step-link { cursor: pointer; padding: .6rem; border-radius: .5rem; background: rgba(255,255,255,0.02); }
+    .step-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,0.5); transform: translateY(-2px); transition: .14s; }
+    /* more obvious close icon hit area */
+    .close-icon-btn { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:8px; background:transparent; border:0; }
+    .close-icon-btn:hover { background: rgba(255,255,255,0.02); }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Header -->
+  <header class="py-4 px-4">
+    <div class="max-w-mobile mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <svg width="44" height="44" viewBox="0 0 120 120" class="rounded-full p-1" fill="none">
+          <defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs>
+          <circle cx="60" cy="60" r="50" stroke="url(#g1)" stroke-width="6" fill="rgba(255,255,255,0.02)"/>
+        </svg>
+        <div>
+          <div class="text-lg font-bold">AGRONOVA <span style="color:var(--gx-teal)">GX</span></div>
+          <div class="text-xs text-slate-300">AgroLearn — Farming tutorials & quizzes</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <a href="index.html" class="btn bg-glass px-3 py-2 rounded-lg text-xs flex items-center gap-2">
+          <i class="fas fa-arrow-left" style="color:var(--gx-teal)"></i> Back
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Tab navigation -->
+  <nav class="px-4 mb-4">
+    <div class="max-w-mobile mx-auto flex gap-2">
+      <button id="tabLibrary" class="tab-btn btn flex-1 px-4 py-2 text-sm rounded-lg bg-glass"> 
+        <i class="fas fa-book-open mr-2"></i> Library
+      </button>
+      <button id="tabTutorials" class="tab-btn btn flex-1 px-4 py-2 text-sm rounded-lg bg-glass"> 
+        <i class="fas fa-video mr-2"></i> Tutorials
+      </button>
+      <button id="tabQuiz" class="tab-btn btn flex-1 px-4 py-2 text-sm rounded-lg bg-glass"> 
+        <i class="fas fa-question-circle mr-2"></i> Quizzes
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main content -->
+  <main class="px-4">
+    <div class="max-w-mobile mx-auto">
+
+      <!-- Search / Filters -->
+      <div class="mb-4 bg-glass p-4">
+        <div class="flex gap-2 mb-3">
+          <input id="searchInput" type="text" placeholder="Search pests, crops or keywords..." 
+                 class="flex-1 bg-transparent border border-slate-700 rounded-lg py-2 px-3 text-sm focus:outline-none">
+          <select id="filterCrop" class="bg-transparent border border-slate-700 rounded-lg py-2 px-3 text-sm">
+            <option value="">All crops</option>
+            <option value="maize">Maize</option>
+            <option value="rape">Rape</option>
+            <option value="onion">Onion</option>
+            <option value="tomato">Tomato</option>
+            <option value="soybeans">Soybeans</option>
+          </select>
+        </div>
+        <div class="text-xs text-slate-300">Tip: pick a crop to narrow results, or search terms like "leaf", "larvae", "fungus".</div>
+      </div>
+
+      <!-- Tab contents -->
+      <section id="contentArea">
+
+        <!-- LIBRARY -->
+        <div id="libraryTab" class="space-y-4">
+          <div class="bg-glass p-4 rounded-lg">
+            <h3 class="font-bold text-lg" style="color:var(--gx-teal)">Pest & Disease Library</h3>
+            <p class="text-xs text-slate-300 mt-1">Tap a name to view cause, treatment and prevention (with local names).</p>
+          </div>
+
+          <div id="libraryList" class="space-y-3">
+            <!-- JS populates list items here -->
+          </div>
+        </div>
+
+        <!-- TUTORIALS -->
+        <div id="tutorialsTab" class="hidden space-y-4">
+          <div class="bg-glass p-4 rounded-lg">
+            <h3 class="font-bold text-lg" style="color:var(--gx-teal)">Step-by-step Farming Tutorials</h3>
+            <p class="text-xs text-slate-300 mt-1">Short guides with text steps and video. Tap a step to open the text guide (no images).</p>
+          </div>
+
+          <div id="tutorialList" class="space-y-4">
+            <!-- tutorial cards -->
+          </div>
+        </div>
+
+        <!-- QUIZ -->
+        <div id="quizTab" class="hidden space-y-4">
+          <div class="bg-glass p-4 rounded-lg flex items-center justify-between">
+            <div>
+              <h3 class="font-bold text-lg" style="color:var(--gx-teal)">Interactive Quizzes</h3>
+              <p class="text-xs text-slate-300 mt-1">Pick a topic, answer 10 randomized questions and get a score badge.</p>
+            </div>
+            <div id="quizBadge" class="text-sm text-slate-300 bg-slate-800 px-3 py-1 rounded">Score: 0 / 0</div>
+          </div>
+
+          <div id="quizSelector" class="bg-glass p-4 rounded-lg">
+            <label class="text-sm block mb-2">Choose a quiz</label>
+            <div class="flex gap-2">
+              <button class="quiz-choice btn flex-1 py-2 rounded-lg bg-slate-800 text-sm" data-quiz="maize">Maize Basics</button>
+              <button class="quiz-choice btn flex-1 py-2 rounded-lg bg-slate-800 text-sm" data-quiz="tomato">Tomato Basics</button>
+            </div>
+          </div>
+
+          <div id="quizArea" class="hidden bg-glass p-4 rounded-lg">
+            <div class="flex justify-between items-start">
+              <div>
+                <div id="quizQuestion" class="text-sm font-semibold"></div>
+                <div id="quizProgress" class="text-xs text-slate-300 mt-1">Question 1 / 10</div>
+              </div>
+              <div id="quizLiveScore" class="font-semibold" style="color:var(--gx-teal)">0 / 10</div>
+            </div>
+
+            <div id="quizOptions" class="mt-3 space-y-2"></div>
+
+            <div class="flex gap-2 mt-4">
+              <button id="submitAnswer" class="flex-1 btn py-2 rounded-lg" style="background:var(--gx-teal); color:#071026">Submit</button>
+              <button id="nextQuestion" class="flex-1 btn py-2 rounded-lg" style="background:var(--gx-amber); color:#000; display:none">Next</button>
+              <button id="restartQuiz" class="w-28 btn py-2 rounded-lg bg-slate-700">Reset</button>
+              <button id="exitQuiz" class="w-28 btn py-2 rounded-lg bg-slate-700">Exit</button>
+            </div>
+
+            <div id="quizResult" class="mt-3 text-sm"></div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- footer credit -->
+      <footer class="mt-6 text-xs text-slate-400 text-center">
+        — Grace Taonga Mtonga —
+      </footer>
+
+    </div>
+  </main>
+
+  <!-- Detail modal (library) -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden modal-center p-4 bg-black bg-opacity-60">
+    <div class="modal-anim bg-slate-900 rounded-lg max-w-lg w-full p-4 overflow-auto">
+      <div class="flex justify-between items-start">
+        <div>
+          <h3 id="detailTitle" class="text-xl font-bold" style="color:var(--gx-teal)"></h3>
+          <div id="detailLocal" class="text-xs text-slate-300"></div>
+        </div>
+        <button id="closeDetail" class="close-icon-btn text-slate-300" aria-label="Close detail"><i class="fas fa-times"></i></button>
+      </div>
+
+      <div class="mt-3 space-y-3">
+        <div>
+          <div class="text-sm font-semibold" style="color:var(--gx-amber)">Cause</div>
+          <div id="detailCause" class="text-sm text-slate-300"></div>
+        </div>
+        <div>
+          <div class="text-sm font-semibold" style="color:var(--gx-amber)">Recommended Treatment</div>
+          <div id="detailTreatment" class="text-sm text-slate-300"></div>
+        </div>
+        <div>
+          <div class="text-sm font-semibold" style="color:var(--gx-amber)">Prevention</div>
+          <div id="detailPrevention" class="text-sm text-slate-300"></div>
+        </div>
+        <div>
+          <div class="text-sm font-semibold" style="color:var(--gx-amber)">Severity</div>
+          <div class="flex items-center gap-2">
+            <div class="severity-bar w-full"><div id="detailSeverityFill" class="severity-fill"></div></div>
+            <div id="detailSeverityPct" class="text-sm font-medium"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 text-right">
+        <button id="closeDetail2" class="btn bg-slate-700 px-4 py-2 rounded-lg text-sm">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Video modal (for tutorial videos) -->
+  <div id="videoModal" class="fixed inset-0 z-50 hidden modal-center p-4 bg-black bg-opacity-60">
+    <div class="modal-anim bg-slate-900 rounded-lg max-w-2xl w-full p-3">
+      <div class="flex justify-between items-center">
+        <div class="text-sm font-semibold" style="color:var(--gx-teal)" id="videoTitle"></div>
+        <div class="flex gap-2 items-center">
+          <a id="videoDownload" class="btn bg-slate-800 px-3 py-1 rounded text-xs text-slate-200" target="_blank" rel="noopener">Download</a>
+          <button id="closeVideo" class="close-icon-btn text-slate-300" aria-label="Close video"><i class="fas fa-times"></i></button>
+        </div>
+      </div>
+
+      <div class="mt-3">
+        <div id="videoWrapper" class="w-full aspect-video bg-black rounded"></div>
+      </div>
+
+      <div class="mt-3 text-right">
+        <button id="closeVideo2" class="btn bg-slate-700 px-3 py-2 rounded">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tutorial step modal (text-only) -->
+  <div id="stepModal" class="fixed inset-0 z-50 hidden modal-center p-4 bg-black bg-opacity-60">
+    <div class="modal-anim bg-slate-900 rounded-lg max-w-lg w-full p-4">
+      <div class="flex justify-between items-start">
+        <div>
+          <h3 id="stepTitle" class="text-lg font-semibold" style="color:var(--gx-teal)"></h3>
+          <div id="stepSub" class="text-xs text-slate-300"></div>
+        </div>
+        <button id="closeStep" class="close-icon-btn text-slate-300" aria-label="Close step"><i class="fas fa-times"></i></button>
+      </div>
+      <div id="stepBody" class="mt-3 text-sm text-slate-200"></div>
+      <div class="mt-4 text-right">
+        <button id="closeStep2" class="btn bg-slate-700 px-3 py-2 rounded">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tutorial overlay (for steps listing) -->
+  <div id="tutorialOverlay" class="fixed inset-0 z-50 hidden modal-center p-4 bg-black bg-opacity-60">
+    <div class="modal-anim bg-slate-900 rounded-lg max-w-lg w-full p-4 overflow-auto">
+      <div class="flex justify-between items-center">
+        <div id="tutorialTitle" class="text-lg font-semibold" style="color:var(--gx-teal)"></div>
+        <button id="closeTutorialOverlay" class="close-icon-btn text-slate-300" aria-label="Close tutorial overlay"><i class="fas fa-times"></i></button>
+      </div>
+      <div id="tutorialSteps" class="mt-3 space-y-4"></div>
+      <div class="mt-4 text-right">
+        <button id="closeTutorialOverlay2" class="btn bg-slate-700 px-3 py-2 rounded">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results modal (integrated: summary + corrections + history) -->
+  <div id="resultsModal" class="fixed inset-0 z-50 hidden modal-center p-4 bg-black bg-opacity-60">
+    <div class="modal-anim bg-slate-900 rounded-lg max-w-2xl w-full p-4 overflow-auto">
+      <div class="flex justify-between items-start">
+        <div>
+          <h3 class="text-xl font-bold" style="color:var(--gx-teal)">Quiz Results</h3>
+          <div id="resultsSub" class="text-xs text-slate-300 mt-1"></div>
+        </div>
+
+        <!-- top-right close icon (bigger hit area) -->
+        <button id="closeResults" class="close-icon-btn text-slate-300" aria-label="Close results"><i class="fas fa-times"></i></button>
+      </div>
+
+      <div id="resultsSummary" class="mt-3 text-sm"></div>
+
+      <div id="resultsCorrections" class="mt-4 space-y-3"></div>
+
+      <h4 class="mt-6 text-lg font-semibold" style="color:var(--gx-amber)">Score History</h4>
+      <div id="scoreHistory" class="mt-2 text-xs text-slate-300"></div>
+
+      <div class="flex gap-2 mt-4">
+        <button id="saveResults" class="btn flex-1 py-2 rounded-lg" style="background:var(--gx-teal); color:#071026">Save</button>
+        <button id="exitResults" class="btn flex-1 py-2 rounded-lg" style="background:var(--gx-amber); color:#000">Exit</button>
+        <button id="closeResults2" class="btn flex-1 py-2 rounded-lg bg-slate-700">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom navigation bar -->
+<nav class="fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800">
+  <div class="max-w-mobile mx-auto flex justify-around text-xs py-2">
+    <a href="index.html" class="flex flex-col items-center text-slate-300 p-2 rounded-lg w-16">
+      <i class="fas fa-home text-xl"></i>
+      <span class="mt-1">Home</span>
+    </a>
+    <a href="pest.html" class="flex flex-col items-center text-slate-300 p-2 rounded-lg w-16">
+      <i class="fas fa-bug text-xl"></i>
+      <span class="mt-1">Pests</span>
+    </a>
+    <a href="agro-learn.html" class="flex flex-col items-center p-2 rounded-lg w-16" style="color: var(--gx-teal);">
+      <i class="fas fa-graduation-cap text-xl"></i>
+      <span class="mt-1">Learn</span>
+    </a>
+    <a href="market.html" class="flex flex-col items-center text-slate-300 p-2 rounded-lg w-16">
+      <i class="fas fa-shopping-basket text-xl"></i>
+      <span class="mt-1">Market</span>
+    </a>
+    <a href="profile.html" class="flex flex-col items-center text-slate-300 p-2 rounded-lg w-16">
+      <i class="fas fa-user text-xl"></i>
+      <span class="mt-1">Profile</span>
+    </a>
+  </div>
+</nav>
+
+  <script>
+    /************************************************
+     * Data (library, tutorials) — unchanged content
+     ************************************************/
+    const LIBRARY = {
+      maize: [
+        { id:'fall_armyworm', name:'Fall Armyworm', local:'Nsalu (Bemba/Chitonga)', severity:85,
+          cause:'Larvae chew leaves and whorls; introduced by migratory moths; ragged holes and frass present.',
+          treatment:`- Emamectin benzoate 5% EC at label rate\n- Lambda-cyhalothrin for heavy infestations\n- Neem-based sprays for organic control\n- Spray in early morning when larvae active.`,
+          prevention:'Early planting, field sanitation, trap crops (Napier grass), weekly monitoring.' },
+        { id:'stemborer', name:'Maize Stemborer', local:'Miti wacibindi', severity:70,
+          cause:'Larvae bore into stems causing deadhearts and whiteheads.',
+          treatment:'Apply approved insecticides to whorl and base; remove/destroy infested plants; consider biocontrol.',
+          prevention:'Crop rotation, early planting, resistant varieties.' },
+        { id:'leaf_blight', name:'Northern Leaf Blight', local:'Bwa ku masamba', severity:40,
+          cause:'Fungal infection producing elongate lesions on leaves.',
+          treatment:'Use fungicide sprays if severe; remove and burn infected debris.',
+          prevention:'Use resistant varieties and rotate crops.' }
+      ],
+      tomato: [
+        { id:'early_blight', name:'Early Blight', local:'Blight', severity:65,
+          cause:'Fungal pathogen causes concentric rings and fruit rot.',
+          treatment:'Apply fungicides; remove infected leaves and dispose safely.',
+          prevention:'Proper spacing, mulching & resistant varieties.' },
+        { id:'whitefly', name:'Whitefly', local:'Muchenje', severity:40,
+          cause:'Sap-sucking insect transmitting viruses.',
+          treatment:'Yellow sticky traps; neem sprays; insecticides if necessary.',
+          prevention:'Encourage predators; use netting in nurseries.' }
+      ],
+      rape: [
+        { id:'aphids_rape', name:'Aphids', local:'Bomba', severity:45,
+          cause:'Small sap-suckers causing honeydew and curling leaves.',
+          treatment:'Insecticidal soap or neem; systemic for heavy infestations.',
+          prevention:'Encourage predators (ladybirds), avoid excess nitrogen.' }
+      ],
+      onion: [
+        { id:'thrips_onion', name:'Onion Thrips', local:'Shiri-shiri', severity:55,
+          cause:'Tiny insects causing silvery streaks; can vector viruses.',
+          treatment:'Insecticidal sprays targeted at thrips; remove heavily infested plants.',
+          prevention:'Rotate crops & avoid excess nitrogen.' }
+      ],
+      soybeans: [
+        { id:'pod_borer', name:'Pod Borer', local:'Pod worm', severity:60,
+          cause:'Larvae bore into pods reducing yield.',
+          treatment:'Spray when larvae present; collect & destroy infested pods.',
+          prevention:'Timely planting & monitoring.' }
+      ]
+    };
+
+    // Tutorials: include the two YouTube links you supplied
+    const TUTORIALS = [
+      { id:'maize_planting', crop:'maize', title:'Maize: Soil Preparation & Planting', steps:[
+          { text:'Clear field of weeds and crop residues.' },
+          { text:'Prepare ridges or drill rows; ensure spacing is correct.' },
+          { text:'Plant seeds at recommended depth and spacing; apply starter fertilizer if available.' }
+        ],
+        video: 'https://youtu.be/2Ikw86nx6Y0?si=R6TqVC5qYK46Bzq4'
+      },
+      { id:'tomato_care', crop:'tomato', title:'Tomato: Seedling to Transplant', steps:[
+        { text:'Start seeds in a nursery with good light.' },
+        { text:'Harden seedlings and transplant when 4-6 true leaves developed.' },
+        { text:'Stake and prune; apply balanced fertilizer and monitor for pests.' }
+      ],
+        video: 'https://youtu.be/UXxOX1scMGw?si=2tAoQ1z3nn8NNdlQ'
+      }
+    ];
+
+    /************************************************
+     * QUIZ bank (10 questions each for maize & tomato)
+     ************************************************/
+    const QUIZZES = {
+      maize: [
+        { q:'When is early planting recommended to avoid Fall Armyworm peaks?', opts:['Before November','After December','In February'], a:0 },
+        { q:'Best prevention for stemborer includes?', opts:['Crop rotation','Only watering','Planting more trees'], a:0 },
+        { q:'A common sign of Fall Armyworm is:', opts:['Ragged holes in leaves','Root rot','Black stem'], a:0 },
+        { q:'Which trap crop can help reduce Fall Armyworm impact?', opts:['Napier grass','Soybean','Onion'], a:0 },
+        { q:'Maize stemborer larvae typically damage which part of the plant?', opts:['Stem','Fruit','Roots'], a:0 },
+        { q:'Which chemical is mentioned as treatment for Fall Armyworm in the library?', opts:['Emamectin benzoate','Amoxicillin','Glyphosate'], a:0 },
+        { q:'Northern Leaf Blight is caused by:', opts:['Fungus','Insect','Bacterium'], a:0 },
+        { q:'Field sanitation helps prevent pests by:', opts:['Removing residues','Encouraging pests','Increasing humidity'], a:0 },
+        { q:'Monitoring weekly helps because:', opts:['You detect eggs/larvae early','It increases pests','It wastes time'], a:0 },
+        { q:'A cultural method to reduce pests is:', opts:['Crop rotation','Always overwatering','Planting at random'], a:0 }
+      ],
+      tomato: [
+        { q:'Whitefly is best monitored using:', opts:['Yellow sticky traps','Blue lights','Soil sampling'], a:0 },
+        { q:'Early blight causes:', opts:['Concentric rings on leaves','Root galls','Stem swelling'], a:0 },
+        { q:'A good prevention for Early Blight is:', opts:['Mulching and spacing','Adding sugar to soil','Ignoring infected leaves'], a:0 },
+        { q:'Whitefly can spread:', opts:['Viruses','Fungal spores','Nutrients'], a:0 },
+        { q:'Remove infected leaves because:', opts:['It reduces inoculum','It helps whiteflies','It increases humidity'], a:0 },
+        { q:'Netting in nurseries helps by:', opts:['Keeping pests out','Adding nutrients','Increasing wind damage'], a:0 },
+        { q:'Yellow sticky traps attract:', opts:['Sap-sucking insects','Birds','Earthworms'], a:0 },
+        { q:'Tomato: staking and pruning help by:', opts:['Improving airflow','Hiding pests','Increasing shade'], a:0 },
+        { q:'Early detection reduces damage because:', opts:['Treatment can start early','Damage is unavoidable','It confuses pests'], a:0 },
+        { q:'A natural control for small pests is:', opts:['Encouraging predators','Spraying random chemicals','Planting closer'], a:0 }
+      ]
+    };
+
+    /************************************************
+     * Utility DOM references
+     ************************************************/
+    const tabLibrary = document.getElementById('tabLibrary');
+    const tabTutorials = document.getElementById('tabTutorials');
+    const tabQuiz = document.getElementById('tabQuiz');
+    const libraryTab = document.getElementById('libraryTab');
+    const tutorialsTab = document.getElementById('tutorialsTab');
+    const quizTab = document.getElementById('quizTab');
+
+    const searchInput = document.getElementById('searchInput');
+    const filterCrop = document.getElementById('filterCrop');
+    const libraryList = document.getElementById('libraryList');
+    const tutorialList = document.getElementById('tutorialList');
+
+    const detailModal = document.getElementById('detailModal');
+    const detailTitle = document.getElementById('detailTitle');
+    const detailLocal = document.getElementById('detailLocal');
+    const detailCause = document.getElementById('detailCause');
+    const detailTreatment = document.getElementById('detailTreatment');
+    const detailPrevention = document.getElementById('detailPrevention');
+    const detailSeverityFill = document.getElementById('detailSeverityFill');
+    const detailSeverityPct = document.getElementById('detailSeverityPct');
+    const closeDetail = document.getElementById('closeDetail');
+    const closeDetail2 = document.getElementById('closeDetail2');
+
+    const videoModal = document.getElementById('videoModal');
+    const videoWrapper = document.getElementById('videoWrapper');
+    const videoTitle = document.getElementById('videoTitle');
+    const videoDownload = document.getElementById('videoDownload');
+    const closeVideo = document.getElementById('closeVideo');
+    const closeVideo2 = document.getElementById('closeVideo2');
+
+    const tutorialOverlay = document.getElementById('tutorialOverlay');
+    const tutorialTitle = document.getElementById('tutorialTitle');
+    const tutorialSteps = document.getElementById('tutorialSteps');
+    const closeTutorialOverlay = document.getElementById('closeTutorialOverlay');
+    const closeTutorialOverlay2 = document.getElementById('closeTutorialOverlay2');
+
+    // Step modal (text-only)
+    const stepModal = document.getElementById('stepModal');
+    const stepTitle = document.getElementById('stepTitle');
+    const stepSub = document.getElementById('stepSub');
+    const stepBody = document.getElementById('stepBody');
+    const closeStep = document.getElementById('closeStep');
+    const closeStep2 = document.getElementById('closeStep2');
+
+    // Quiz elements
+    const quizArea = document.getElementById('quizArea');
+    const quizQuestion = document.getElementById('quizQuestion');
+    const quizOptions = document.getElementById('quizOptions');
+    const submitAnswer = document.getElementById('submitAnswer');
+    const nextQuestion = document.getElementById('nextQuestion');
+    const restartQuiz = document.getElementById('restartQuiz');
+    const exitQuiz = document.getElementById('exitQuiz');
+    const quizResult = document.getElementById('quizResult');
+    const quizSelector = document.getElementById('quizSelector');
+    const quizBadge = document.getElementById('quizBadge');
+    const quizProgress = document.getElementById('quizProgress');
+    const quizLiveScore = document.getElementById('quizLiveScore');
+
+    // Results modal elements
+    const resultsModal = document.getElementById('resultsModal');
+    const resultsSummary = document.getElementById('resultsSummary');
+    const resultsCorrections = document.getElementById('resultsCorrections');
+    const scoreHistory = document.getElementById('scoreHistory');
+    const saveResultsBtn = document.getElementById('saveResults');
+    const closeResultsBtn = document.getElementById('closeResults');
+    const closeResultsBtn2 = document.getElementById('closeResults2');
+    const exitResultsBtn = document.getElementById('exitResults');
+
+    /************************************************
+     * Tab switching
+     ************************************************/
+    function setActiveTab(tab){
+      [tabLibrary, tabTutorials, tabQuiz].forEach(b => b.classList.remove('active'));
+      [libraryTab, tutorialsTab, quizTab].forEach(s => s.classList.add('hidden'));
+      if(tab === 'library'){ tabLibrary.classList.add('active'); libraryTab.classList.remove('hidden'); }
+      if(tab === 'tutorials'){ tabTutorials.classList.add('active'); tutorialsTab.classList.remove('hidden'); }
+      if(tab === 'quiz'){ tabQuiz.classList.add('active'); quizTab.classList.remove('hidden'); }
+      window.scrollTo({top:0, behavior:'smooth'});
+    }
+    tabLibrary.addEventListener('click', ()=> setActiveTab('library'));
+    tabTutorials.addEventListener('click', ()=> setActiveTab('tutorials'));
+    tabQuiz.addEventListener('click', ()=> setActiveTab('quiz'));
+    setActiveTab('library');
+
+    /************************************************
+     * Library rendering & search/filter
+     ************************************************/
+    function flattenLibrary(){
+      const arr = [];
+      for (const crop in LIBRARY){
+        LIBRARY[crop].forEach(item => arr.push(Object.assign({ crop }, item)));
+      }
+      return arr;
+    }
+
+    function renderLibrary(){
+      const q = searchInput.value.trim().toLowerCase();
+      const fc = filterCrop.value;
+      const all = flattenLibrary();
+      const filtered = all.filter(it => {
+        if(fc && it.crop !== fc) return false;
+        if(!q) return true;
+        return (it.name + ' ' + it.local + ' ' + (it.cause||'') + ' ' + (it.treatment||'') + ' ' + (it.prevention||'')).toLowerCase().includes(q);
+      });
+      libraryList.innerHTML = '';
+      if(filtered.length === 0){
+        libraryList.innerHTML = `<div class="bg-slate-800/40 p-3 rounded">No results found.</div>`;
+        return;
+      }
+      filtered.forEach(it => {
+        const el = document.createElement('div');
+        el.className = 'bg-glass p-3 rounded-lg flex items-center justify-between';
+        el.innerHTML = `
+          <div>
+            <div class="font-semibold">${it.name}</div>
+            <div class="text-xs text-slate-300">${it.crop.toUpperCase()} • ${it.local}</div>
+          </div>
+          <div class="flex gap-2">
+            <button class="btn view-btn px-3 py-1 rounded text-sm" style="background:rgba(245,158,11,0.9);color:#000">View</button>
+          </div>
+        `;
+        el.querySelector('.view-btn').addEventListener('click', ()=> openDetail(it));
+        libraryList.appendChild(el);
+      });
+    }
+    searchInput.addEventListener('input', renderLibrary);
+    filterCrop.addEventListener('change', renderLibrary);
+
+    /************************************************
+     * Tutorials rendering & step modal (text-only)
+     ************************************************/
+    function renderTutorials(){
+      tutorialList.innerHTML = '';
+      TUTORIALS.forEach(t => {
+        const card = document.createElement('div');
+        card.className = 'bg-glass p-3 rounded-lg';
+        const hasVideo = !!t.video;
+        card.innerHTML = `
+          <div class="flex gap-3">
+            <div class="flex-1">
+              <div class="font-semibold">${t.title}</div>
+              <div class="text-xs text-slate-300 mt-1">${t.steps.length} steps</div>
+              <div class="mt-3 space-y-2" id="steps-${t.id}"></div>
+              <div class="flex gap-2 mt-3">
+                <button class="btn play-video px-3 py-1 rounded bg-slate-800 text-sm" ${hasVideo ? '' : 'disabled'}>Play</button>
+                <a class="btn download-video px-3 py-1 rounded bg-slate-700 text-xs text-slate-200 ${hasVideo ? '' : 'opacity-40 pointer-events-none'}" target="_blank" rel="noopener">Download</a>
+              </div>
+            </div>
+          </div>
+        `;
+        tutorialList.appendChild(card);
+
+        // populate step links (text only, clickable)
+        const stepsContainer = card.querySelector(`#steps-${t.id}`);
+        t.steps.forEach((s, i) => {
+          const stepEl = document.createElement('div');
+          stepEl.className = 'step-link';
+          stepEl.innerHTML = `<div class="text-sm font-semibold">Step ${i+1}</div><div class="text-xs text-slate-300 mt-1">${s.text.substring(0,80)}${s.text.length>80?'...':''}</div>`;
+          stepEl.addEventListener('click', ()=> openStepModal(t.title, i+1, s.text, t.video));
+          stepsContainer.appendChild(stepEl);
+        });
+
+        // attach play & download
+        card.querySelector('.play-video').addEventListener('click', ()=> {
+          if(t.video) openVideo(t.title, t.video);
+        });
+        const dl = card.querySelector('.download-video');
+        dl.href = t.video || '#';
+      });
+    }
+
+    // Step modal functions
+    function openStepModal(tutorialTitle, stepNumber, stepText, videoLink){
+      stepTitle.textContent = `${tutorialTitle} — Step ${stepNumber}`;
+      stepSub.textContent = videoLink ? 'Tap Play in the tutorial to watch the video.' : '';
+      stepBody.textContent = stepText;
+      showModal(stepModal);
+    }
+    closeStep.addEventListener('click', ()=> hideModal(stepModal));
+    closeStep2.addEventListener('click', ()=> hideModal(stepModal));
+
+    /************************************************
+     * Open detail modal
+     ************************************************/
+    function openDetail(item){
+      detailTitle.textContent = item.name;
+      detailLocal.textContent = item.local || '';
+      detailCause.textContent = item.cause || 'N/A';
+      detailTreatment.textContent = item.treatment || 'N/A';
+      detailPrevention.textContent = item.prevention || 'N/A';
+      const pct = item.severity || 0;
+      detailSeverityPct.textContent = pct + '%';
+      detailSeverityFill.style.width = pct + '%';
+      if(pct >= 70) detailSeverityFill.style.background = '#ff6b6b';
+      else if(pct >= 40) detailSeverityFill.style.background = 'var(--gx-amber)';
+      else detailSeverityFill.style.background = 'var(--gx-teal)';
+      showModal(detailModal);
+    }
+    closeDetail.addEventListener('click', ()=> hideModal(detailModal));
+    closeDetail2.addEventListener('click', ()=> hideModal(detailModal));
+
+    /************************************************
+     * Video handling (same as before)
+     ************************************************/
+    function openVideo(title, url){
+      videoTitle.textContent = title;
+      videoWrapper.innerHTML = '';
+
+      let embed = url;
+      try {
+        const u = new URL(url.startsWith('http') ? url : 'https://'+url);
+        if(u.hostname.includes('youtu.be')){
+          const id = u.pathname.replace('/','');
+          embed = `https://www.youtube.com/embed/${id}`;
+        } else if(u.hostname.includes('youtube.com')){
+          const v = u.searchParams.get('v');
+          if(v) embed = `https://www.youtube.com/embed/${v}`;
+          else embed = url.replace('watch?v=', 'embed/');
+        }
+      } catch(e){
+        if(url.includes('youtu.be/')) embed = url.replace('youtu.be/','www.youtube.com/embed/');
+        if(url.includes('watch?v=')) embed = url.replace('watch?v=', 'embed/');
+      }
+
+      videoWrapper.innerHTML = `<iframe src="${embed}" class="w-full h-full" frameborder="0" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+      videoDownload.href = url.includes('http') ? url : ('https://'+url);
+      showModal(videoModal);
+    }
+    closeVideo.addEventListener('click', ()=> { hideModal(videoModal); videoWrapper.innerHTML = ''; });
+    closeVideo2.addEventListener('click', ()=> { hideModal(videoModal); videoWrapper.innerHTML = ''; });
+
+    /************************************************
+     * Basic modal show/hide helpers with small animations
+     ************************************************/
+    function showModal(modal){
+      if(!modal) return;
+      modal.classList.remove('hidden');
+      modal.style.display = 'flex';
+      // animate inner
+      const inner = modal.querySelector('.modal-anim');
+      if(inner){
+        setTimeout(()=> modal.classList.add('modal-open'), 12);
+      }
+    }
+    function hideModal(modal){
+      if(!modal) return;
+      modal.classList.remove('modal-open');
+      setTimeout(()=> { modal.classList.add('hidden'); modal.style.display = 'none'; }, 160);
+    }
+
+    // Allow clicking on backdrop to close modals (including resultsModal)
+    [detailModal, videoModal, tutorialOverlay, resultsModal, stepModal].forEach(m => {
+      if(!m) return;
+      m.addEventListener('click', (e) => {
+        if(e.target === m) hideModal(m);
+      });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if(e.key === 'Escape'){
+        [detailModal, videoModal, tutorialOverlay, resultsModal, stepModal].forEach(m => hideModal(m));
+        videoWrapper.innerHTML = '';
+      }
+    });
+
+    /************************************************
+     * Init render
+     ************************************************/
+    renderTutorials();
+    renderLibrary();
+
+    /************************************************
+     * QUIZ engine — improved & integrated with modal
+     ************************************************/
+    let currentQuiz = null;
+    let currentQuizKey = null;
+    let quizIndex = 0;
+    let quizScore = 0;
+    let selectedOption = null;
+    let selectedAnswers = [];
+    const QUIZ_LENGTH = 10;
+
+    function pickRandomQuestions(pool, n){
+      const copy = pool.slice();
+      for(let i = copy.length - 1; i > 0; i--){
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy.slice(0, n);
+    }
+
+    function startQuiz(key){
+      const pool = QUIZZES[key] || [];
+      if(pool.length === 0){
+        quizResult.textContent = 'No quiz available for this topic.';
+        return;
+      }
+      let questions = pool.slice();
+      if(questions.length < QUIZ_LENGTH){
+        while(questions.length < QUIZ_LENGTH){
+          questions = questions.concat(pool.slice());
+        }
+      }
+      currentQuiz = pickRandomQuestions(questions, QUIZ_LENGTH);
+      currentQuizKey = key;
+      quizIndex = 0;
+      quizScore = 0;
+      selectedOption = null;
+      selectedAnswers = new Array(QUIZ_LENGTH).fill(null);
+      quizSelector.classList.add('hidden');
+      quizArea.classList.remove('hidden');
+      submitAnswer.disabled = false;
+      nextQuestion.style.display = 'none';
+      quizResult.textContent = '';
+      updateBadge();
+      renderQuizQuestion();
+    }
+
+    function updateBadge(){
+      quizBadge.textContent = `Score: ${quizScore} / ${QUIZ_LENGTH}`;
+      quizLiveScore.textContent = `${quizScore} / ${QUIZ_LENGTH}`;
+    }
+
+    function renderQuizQuestion(){
+      const item = currentQuiz[quizIndex];
+      quizQuestion.textContent = `Q${quizIndex+1}. ${item.q}`;
+      quizProgress.textContent = `Question ${quizIndex+1} / ${QUIZ_LENGTH}`;
+      quizOptions.innerHTML = '';
+      selectedOption = null;
+      nextQuestion.style.display = 'none';
+      submitAnswer.style.display = 'inline-block';
+      submitAnswer.disabled = false;
+      quizResult.textContent = '';
+
+      item.opts.forEach((opt,i) => {
+        const b = document.createElement('button');
+        b.className = 'option-btn btn w-full text-left bg-slate-800 py-2 px-3 rounded';
+        b.textContent = opt;
+        b.dataset.index = i;
+        b.addEventListener('click', ()=> {
+          document.querySelectorAll('.option-btn').forEach(x=> x.classList.remove('ring','ring-2','bg-green-700','bg-red-700','text-white'));
+          b.classList.add('ring','ring-2');
+          selectedOption = parseInt(b.dataset.index);
+        });
+        quizOptions.appendChild(b);
+      });
+      updateBadge();
+    }
+
+    submitAnswer.addEventListener('click', ()=> {
+      if(selectedOption === null){ quizResult.textContent = 'Please choose an option.'; return; }
+      const item = currentQuiz[quizIndex];
+      // record answer
+      selectedAnswers[quizIndex] = selectedOption;
+      // disable buttons
+      document.querySelectorAll('.option-btn').forEach(x=> x.disabled = true);
+      const correctIndex = item.a;
+      const buttons = Array.from(document.querySelectorAll('.option-btn'));
+      buttons.forEach(btn => {
+        const idx = parseInt(btn.dataset.index);
+        if(idx === correctIndex){
+          btn.classList.add('bg-green-700','text-white');
+        }
+      });
+      const chosenBtn = buttons.find(b => parseInt(b.dataset.index) === selectedOption);
+      if(selectedOption === correctIndex){
+        quizScore++;
+        chosenBtn.classList.add('bg-green-700','text-white');
+        quizResult.innerHTML = `<div class="text-sm text-green-300">Correct ✅</div>`;
+      } else {
+        chosenBtn.classList.add('bg-red-700','text-white');
+        const correctText = item.opts[correctIndex];
+        quizResult.innerHTML = `<div class="text-sm" style="color:var(--gx-amber)">Wrong ✖ — correct: ${correctText}</div>`;
+      }
+      updateBadge();
+      submitAnswer.style.display = 'none';
+      if(quizIndex < QUIZ_LENGTH - 1) {
+        nextQuestion.style.display = 'inline-block';
+      } else {
+        // finished -> open modal automatically after tiny delay
+        setTimeout(()=> {
+          buildResultsModal();
+          showModal(resultsModal);
+        }, 360);
+      }
+    });
+
+    nextQuestion.addEventListener('click', ()=> {
+      quizIndex++;
+      quizResult.textContent = '';
+      renderQuizQuestion();
+      window.scrollTo({top: 0, behavior:'smooth'});
+    });
+
+    restartQuiz.addEventListener('click', ()=> {
+      quizArea.classList.add('hidden');
+      quizSelector.classList.remove('hidden');
+      quizResult.textContent = '';
+      quizBadge.textContent = `Score: 0 / 0`;
+      quizLiveScore.textContent = `0 / ${QUIZ_LENGTH}`;
+      currentQuiz = null;
+      currentQuizKey = null;
+      selectedAnswers = [];
+    });
+
+    exitQuiz.addEventListener('click', ()=> {
+      quizArea.classList.add('hidden');
+      quizSelector.classList.remove('hidden');
+      quizResult.textContent = '';
+      quizBadge.textContent = `Score: 0 / 0`;
+      quizLiveScore.textContent = `0 / ${QUIZ_LENGTH}`;
+      currentQuiz = null;
+      currentQuizKey = null;
+      selectedAnswers = [];
+    });
+
+    document.querySelectorAll('.quiz-choice').forEach(b=>{
+      b.addEventListener('click', ()=> {
+        const key = b.dataset.quiz;
+        // visual
+        document.querySelectorAll('.quiz-choice').forEach(x=> x.classList.remove('bg-[var(--gx-teal)]','text-black'));
+        b.classList.add('bg-[var(--gx-teal)]','text-black');
+        startQuiz(key);
+      });
+    });
+
+    /************************************************
+     * Results modal build/save/load
+     ************************************************/
+    function buildResultsModal(){
+      resultsSummary.textContent = `Final Score: ${quizScore} / ${QUIZ_LENGTH}`;
+      resultsCorrections.innerHTML = '';
+      currentQuiz.forEach((q, idx) => {
+        const userSel = selectedAnswers[idx];
+        const correct = q.a;
+        const isCorrect = (userSel === correct);
+        const wrap = document.createElement('div');
+        wrap.className = 'p-3 rounded bg-slate-800';
+        wrap.classList.add(isCorrect ? 'result-correct' : 'result-wrong');
+        wrap.innerHTML = `
+          <div class="font-semibold">Q${idx+1}. ${q.q}</div>
+          <div class="text-xs text-slate-300 mt-1">
+            Your answer: ${ (typeof userSel === 'number') ? q.opts[userSel] : 'No answer' } <br/>
+            Correct answer: ${ q.opts[correct] }
+          </div>
+        `;
+        resultsCorrections.appendChild(wrap);
+      });
+      loadScoreHistory();
+      document.getElementById('resultsSub').textContent = `Quiz: ${currentQuizKey?.toUpperCase() || 'N/A'} • ${new Date().toLocaleString()}`;
+    }
+
+    function saveCurrentScore(){
+      const key = 'agx_quiz_history';
+      const history = JSON.parse(localStorage.getItem(key) || '[]');
+      history.push({
+        quiz: currentQuizKey || 'unknown',
+        score: quizScore,
+        total: QUIZ_LENGTH,
+        date: new Date().toLocaleString(),
+        answers: selectedAnswers.slice()
+      });
+      localStorage.setItem(key, JSON.stringify(history));
+      loadScoreHistory();
+      saveResultsBtn.textContent = 'Saved ✓';
+      setTimeout(()=> saveResultsBtn.textContent = 'Save', 1400);
+    }
+
+    function loadScoreHistory(){
+      const key = 'agx_quiz_history';
+      const history = JSON.parse(localStorage.getItem(key) || '[]');
+      if(history.length === 0){
+        scoreHistory.innerHTML = `<div class="text-slate-400">No history yet.</div>`;
+        return;
+      }
+      const list = history.slice(-8).reverse().map(h => {
+        return `<div class="p-2 bg-slate-800 rounded mb-2"><div class="text-xs">${h.date} • ${h.quiz.toUpperCase()}</div><div class="font-semibold">${h.score} / ${h.total}</div></div>`;
+      }).join('');
+      scoreHistory.innerHTML = list;
+    }
+
+    saveResultsBtn.addEventListener('click', saveCurrentScore);
+    closeResultsBtn.addEventListener('click', ()=> hideModal(resultsModal));
+    closeResultsBtn2.addEventListener('click', ()=> hideModal(resultsModal));
+    exitResultsBtn.addEventListener('click', ()=> {
+      hideModal(resultsModal);
+      quizArea.classList.add('hidden');
+      quizSelector.classList.remove('hidden');
+      quizResult.textContent = '';
+      quizBadge.textContent = `Score: 0 / 0`;
+      quizLiveScore.textContent = `0 / ${QUIZ_LENGTH}`;
+      currentQuiz = null;
+      currentQuizKey = null;
+      selectedAnswers = [];
+    });
+
+    /************************************************
+     * Final initialization
+     ************************************************/
+    renderLibrary();
+    renderTutorials();
+    loadScoreHistory();
+
+    console.log('AgroLearn (AgriLink) — updated with working close for results modal.');
+  </script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./service-worker.js')
+    .then(() => console.log('Service Worker Registered'))
+    .catch(err => console.log('SW registration failed:', err));
+}
+</script>
+</body>
+</html>

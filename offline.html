@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agronova GX - Offline</title>
+  <style>
+    body {
+      background-color: #0f172a;
+      color: #2dd4bf;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 40px;
+    }
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 10px;
+    }
+    p {
+      color: #fbbf24;
+      font-size: 1rem;
+      margin-bottom: 30px;
+    }
+    .retry-btn {
+      display: inline-block;
+      padding: 10px 20px;
+      background-color: #2dd4bf;
+      color: #0f172a;
+      font-weight: bold;
+      text-decoration: none;
+      border-radius: 6px;
+      transition: background-color 0.3s;
+    }
+    .retry-btn:hover {
+      background-color: #14b8a6;
+    }
+    img {
+      max-width: 120px;
+      margin-bottom: 20px;
+    }
+  </style>
+</head>
+<body>
+  <img src="images/logo.png" alt="Agronova GX Logo">
+  <h1>You’re Offline</h1>
+  <p>It looks like you’re not connected to the internet.<br>
+     Please reconnect to get the latest updates.</p>
+  <a href="index.html" class="retry-btn">Retry Connection</a>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js')
+        .then(reg => console.log('Service Worker registered on offline page:', reg))
+        .catch(err => console.error('SW registration failed on offline page:', err));
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AGRONOVA GX | Pest Detection</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font awesome for icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+  <style>
+    :root {
+      --gx-teal: #2dd4bf;
+      --gx-amber: #f59e0b;
+      --gx-dark: #0f172a;
+      --gx-green: #10b981;
+    }
+    body {
+      background: linear-gradient(135deg, var(--gx-dark), #020617);
+      color: #e6eef6;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    .bg-glass {
+      background: rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(45, 212, 191, 0.12);
+    }
+    .progress-fill {
+      height: 10px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, var(--gx-teal), var(--gx-green));
+    }
+    .severity-bar {
+      height: 8px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+    .thumb {
+      width: 100%;
+      height: 220px;
+      object-fit: contain;
+      border-radius: 10px;
+      background: #0b1116;
+      padding: 8px;
+    }
+    .glass-card { border-radius: 14px; padding: 12px; }
+    .btn { cursor: pointer; }
+    /* ensure modal content scrolls nicely */
+    #treatmentModal > div { max-height: 90vh; overflow-y: auto; }
+    /* Bottom Navigation Bar */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      background: rgba(15, 23, 42, 0.9);
+      border-top: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 0;
+      backdrop-filter: blur(10px);
+      z-index: 50;
+    }
+    .bottom-nav a {
+      flex: 1;
+      text-align: center;
+      color: #94a3b8;
+      font-size: 0.75rem;
+      text-decoration: none;
+    }
+    .bottom-nav a.active {
+      color: var(--gx-teal);
+    }
+    .bottom-nav i {
+      display: block;
+      font-size: 1.2rem;
+      margin-bottom: 2px;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-20">
+
+  <!-- HEADER -->
+  <header class="w-full flex items-center justify-between px-4 pt-6 pb-3">
+    <div class="max-w-mobile w-full mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <svg width="44" height="44" viewBox="0 0 120 120" class="rounded-full p-1" fill="none">
+          <defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs>
+          <circle cx="60" cy="60" r="50" stroke="url(#g1)" stroke-width="6" fill="rgba(255,255,255,0.02)"/>
+        </svg>
+        <div>
+          <div class="text-lg font-bold">AGRONOVA <span style="color:var(--gx-teal)">GX</span></div>
+          <div class="text-xs text-slate-300">Pest Detection</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <button id="historyBtn" class="nav-button bg-glass px-3 py-2 rounded-lg flex items-center gap-2">
+          <i class="fas fa-clock text-sm" style="color:var(--gx-amber)"></i>
+          <span class="text-xs">History</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main class="w-full max-w-mobile mx-auto px-4">
+    <div class="glass-card bg-glass shadow-lg mb-4">
+      <!-- Crop Selector -->
+      <div class="mb-3">
+        <label class="text-xs text-slate-300">Select Crop</label>
+        <select id="cropSelect" class="w-full mt-1 bg-slate-800 border border-slate-700 text-sm rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-[var(--gx-teal)]">
+          <option value="maize">Maize</option>
+          <option value="rape">Rape</option>
+          <option value="onion">Onion</option>
+          <option value="tomato">Tomato</option>
+          <option value="soybeans">Soybeans</option>
+        </select>
+      </div>
+
+      <!-- Upload Buttons -->
+      <div class="flex gap-2 mb-3">
+        <button id="uploadBtn" class="btn flex-1 bg-gradient-to-r from-[var(--gx-teal)] to-[var(--gx-green)] text-gx-dark font-medium py-2 rounded-lg">
+          <i class="fas fa-upload mr-2"></i>Upload Image
+        </button>
+        <button id="cameraBtn" class="btn w-36 bg-slate-800 border border-slate-700 text-slate-100 py-2 rounded-lg">
+          <i class="fas fa-camera mr-2"></i>Use Camera
+        </button>
+      </div>
+      <input id="fileInput" type="file" accept="image/*" capture="environment" class="hidden">
+
+      <!-- Preview -->
+      <div id="previewArea" class="mt-3 hidden">
+        <div class="flex gap-2">
+          <div class="w-1/2">
+            <div class="text-xs text-slate-300 mb-1">Your Image</div>
+            <img id="yourImg" class="thumb" alt="Your upload">
+          </div>
+          <div class="w-1/2">
+            <div class="text-xs text-slate-300 mb-1">Reference Image</div>
+            <img id="refImg" class="thumb" alt="Reference">
+          </div>
+        </div>
+        <div class="flex gap-2 mt-3">
+          <button id="detectBtn" class="btn flex-1 bg-gx-teal text-gx-dark py-2 rounded-lg font-medium">
+            <i class="fas fa-microscope mr-2"></i>Run Detection
+          </button>
+          <button id="resetBtn" class="btn w-28 bg-slate-700 text-white py-2 rounded-lg">Reset</button>
+        </div>
+      </div>
+      <!-- Detection Summary -->
+      <div id="detectionSummary" class="mt-4 hidden">
+        <div class="flex justify-between items-center">
+          <div>
+            <div id="detectedName" class="font-semibold text-lg"></div>
+            <div id="detectedLocal" class="text-xs text-slate-300"></div>
+          </div>
+          <div class="text-right">
+            <div id="severityPct" class="text-sm font-medium"></div>
+            <div class="severity-bar w-40 mt-1">
+              <div id="severityFill" style="width:0%; background:linear-gradient(90deg, var(--gx-teal), var(--gx-green)); height:100%;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="mt-3 flex gap-2">
+          <button id="viewTreatmentBtn" class="btn flex-1 bg-amber-500/90 text-black py-2 rounded-lg">
+            <i class="fas fa-pills mr-2"></i>View Treatment
+          </button>
+          <button id="saveBtn" class="btn w-28 bg-gx-teal text-gx-dark py-2 rounded-lg">
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Common Pests Section -->
+    <div class="glass-card bg-glass shadow-lg mb-6 p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div class="font-semibold text-lg" style="color:var(--gx-teal)">Common Pests</div>
+        <div class="flex items-center gap-2">
+          <button id="toggleSamples" class="btn text-xs bg-slate-800 px-3 py-1 rounded-md">Show List</button>
+        </div>
+      </div>
+      <div id="samplesList" class="space-y-2 hidden"></div>
+      <div class="mt-4 text-xs text-slate-400">
+        <div>Scroll down to see footer</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Treatment Modal (updated: Cause, Treatment, Prevention) -->
+  <div id="treatmentModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+    <div class="bg-slate-900 rounded-lg shadow-lg w-full max-w-md p-4 overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <h2 id="modalPestName" class="text-lg font-bold"></h2>
+        <button id="closeTreatment" class="text-slate-400 hover:text-white">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="mb-2 text-sm" id="modalPestLocal"></div>
+      <div class="mb-3">
+        <div class="text-xs text-slate-400">Severity</div>
+        <div class="severity-bar w-full mt-1">
+          <div id="modalSeverityFill" style="width:0%; background:linear-gradient(90deg, var(--gx-teal), var(--gx-green)); height:100%;"></div>
+        </div>
+      </div>
+
+      <!-- NEW: Cause -->
+      <div class="mb-3">
+        <div class="font-semibold text-slate-300 mb-1">Cause</div>
+        <div id="modalCause" class="text-sm text-slate-100"></div>
+      </div>
+
+      <!-- Treament (existing id preserved) -->
+      <div class="mb-3">
+        <div class="font-semibold text-slate-300 mb-1">Treatment</div>
+        <div id="modalTreatment" class="text-sm text-slate-100"></div>
+      </div>
+
+      <!-- NEW: Prevention -->
+      <div>
+        <div class="font-semibold text-slate-300 mb-1">Prevention</div>
+        <div id="modalPrevention" class="text-sm text-slate-100"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Panel -->
+  <div id="historyPanel" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+    <div class="bg-slate-900 rounded-lg shadow-lg w-full max-w-md p-4">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-lg font-bold">Detection History</h2>
+        <button id="closeHistory" class="text-slate-400 hover:text-white">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div id="historyList" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- Bottom navigation bar (Pests active) -->
+<nav class="fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800">
+  <div class="max-w-mobile mx-auto flex justify-around text-xs py-2">
+    <a href="index.html" class="flex flex-col items-center text-slate-400">
+      <i class="fas fa-home text-lg"></i>
+      Home
+    </a>
+    <a href="pest.html" class="flex flex-col items-center" style="color:var(--gx-teal)">
+      <i class="fas fa-bug text-lg"></i>
+      Pests
+    </a>
+    <a href="market.html" class="flex flex-col items-center text-slate-400">
+      <i class="fas fa-store text-lg"></i>
+      Market
+    </a>
+    <a href="agro-learn.html" class="flex flex-col items-center text-slate-400">
+      <i class="fas fa-graduation-cap text-lg"></i>
+      Learn
+    </a>
+  </div>
+</nav>
+
+  <script type="module">
+  /******************************
+   * Firebase imports & config
+   ******************************/
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
+  import { getFirestore, collection, addDoc, serverTimestamp, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBQeF0SNb09KiWILy1aM1zMzrfU5CmG4uE",
+    authDomain: "agro-nova-gx.firebaseapp.com",
+    projectId: "agro-nova-gx",
+    storageBucket: "agro-nova-gx.firebasestorage.app",
+    messagingSenderId: "89896917173",
+    appId: "1:89896917173:web:82014f5a5a458d6e3206fc",
+    measurementId: "G-SX2BYJMXCB"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const detectionsCol = collection(db, 'pest_detections');
+
+  /******************************
+   * Cloudinary config (unsigned)
+   ******************************/
+  const CLOUD_NAME = "dwgcapelz";            // your cloud name
+  const UPLOAD_PRESET = "pest_detection";   // unsigned preset name
+
+  /******************************
+   * Simple pest library (same as before)
+   ******************************/
+  const PEST_LIBRARY = {
+    maize: [
+      { id:'fall_armyworm', name:'Fall Armyworm', local:'Nsalu ya ku cyalo', severity:85,
+        causes:'Larvae chew leaves and whorls, causing ragged holes and frass. Often introduced by migrating moths.',
+        treatment:'Emamectin benzoate (5% EC) at recommended dose; Lambda-cyhalothrin for heavy infestations; morning spray; or neem-based organic sprays.',
+        prevention:'Early planting, field sanitation, destroy residues, use trap crops (Napier grass). Monitor weekly for eggs.'
+      },
+      { id:'stemborer', name:'Maize Stemborer', local:'Miti wacibindi', severity:70,
+        causes:'Larvae bore into stems, causing deadhearts and whiteheads at tasseling.',
+        treatment:'Apply approved insecticides to whorl and base; remove and destroy infested plants; use biocontrol where possible.',
+        prevention:'Crop rotation, early planting, timely destruction of stubbles, and resistant varieties.'
+      },
+      { id:'maize_leaf_blight', name:'Northern Leaf Blight', local:'Bwa ku masamba', severity:40,
+        causes:'Fungal infection (Exserohilum turcicum). Dark elongate lesions on leaves.',
+        treatment:'Use fungicide sprays if severe; remove and burn infected debris.',
+        prevention:'Resistant varieties, crop rotation, and avoid dense planting.'
+      }
+    ],
+    rape: [
+      { id:'aphids_rape', name:'Aphids', local:'Bomba', severity:45,
+        causes:'Small sap-sucking insects on underside of leaves; sticky honeydew.',
+        treatment:'Use insecticidal soap or neem; for heavy infestations, use approved systemic insecticide.',
+        prevention:'Encourage beneficial insects (ladybirds), avoid nitrogen over-fertilization.'
+      },
+      { id:'cutworm_rape', name:'Cutworms', local:'Munda-wapapa', severity:60,
+        causes:'Larvae cut seedlings at base during night.',
+        treatment:'Apply bait or insecticide bands at planting; hand removal at dawn when feasible.',
+        prevention:'Field sanitation and early sowing.'
+      }
+    ],
+    onion: [
+      { id:'onion_thrips', name:'Onion Thrips', local:'Shiri-shiri', severity:55,
+        causes:'Tiny insects causing silvery streaks and deformity; transmit viruses.',
+        treatment:'Use insecticidal sprays that target thrips; remove heavily infested plants.',
+        prevention:'Avoid excess nitrogen; rotate crops and use reflective mulches.'
+      },
+      { id:'onion_blight', name:'Downy Mildew', local:'Mildew', severity:50,
+        causes:'Fungal disease causing fluffy growth on leaves under humid conditions.',
+        treatment:'Use appropriate fungicide; remove infected crop debris.',
+        prevention:'Improve airflow, avoid overhead irrigation.'
+      }
+    ],
+    tomato: [
+      { id:'tomato_blight', name:'Early Blight', local:'Blight', severity:65,
+        causes:'Fungal pathogens cause concentric rings on leaves and fruit rot.',
+        treatment:'Apply fungicides, remove infected leaves and rotate crops.',
+        prevention:'Mulching, proper spacing, and resistant varieties.'
+      },
+      { id:'tomato_whitefly', name:'Whitefly', local:'Muchenje', severity:40,
+        causes:'Sap-sucking insects causing yellowing and virus spread.',
+        treatment:'Use yellow sticky traps; neem sprays or insecticides as needed.',
+        prevention:'Encourage predators and use netting in nurseries.'
+      }
+    ],
+    soybeans: [
+      { id:'soybean_pod_borer', name:'Pod Borer', local:'Pod worm', severity:60,
+        causes:'Larvae bore into pods reducing yield.',
+        treatment:'Spray appropriate insecticides when larvae present; collect and destroy infested pods.',
+        prevention:'Timely planting and monitoring.'
+      },
+      { id:'soybean_aphids', name:'Aphids', local:'Bomba', severity:35,
+        causes:'Sap-sucking; can vector viruses.',
+        treatment:'Insecticidal soaps, encourage predators.',
+        prevention:'Avoid over-fertilization and maintain healthy plants.'
+      }
+    ]
+  };
+
+  /**************************************
+   * DOM refs
+   **************************************/
+  const fileInput = document.getElementById('fileInput');
+  const uploadBtn = document.getElementById('uploadBtn');
+  const cameraBtn = document.getElementById('cameraBtn');
+  const previewArea = document.getElementById('previewArea');
+  const yourImg = document.getElementById('yourImg');
+  const refImg = document.getElementById('refImg');
+  const detectBtn = document.getElementById('detectBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const detectionSummary = document.getElementById('detectionSummary');
+  const detectedName = document.getElementById('detectedName');
+  const detectedLocal = document.getElementById('detectedLocal');
+  const severityPct = document.getElementById('severityPct');
+  const severityFill = document.getElementById('severityFill');
+  const viewTreatmentBtn = document.getElementById('viewTreatmentBtn');
+  const saveBtn = document.getElementById('saveBtn');
+  const cropSelect = document.getElementById('cropSelect');
+
+  const samplesList = document.getElementById('samplesList');
+  const toggleSamples = document.getElementById('toggleSamples');
+
+  const treatmentModal = document.getElementById('treatmentModal');
+  const modalPestName = document.getElementById('modalPestName');
+  const modalPestLocal = document.getElementById('modalPestLocal');
+  const modalSeverityFill = document.getElementById('modalSeverityFill');
+  const modalTreatment = document.getElementById('modalTreatment');
+  const modalCause = document.getElementById('modalCause');
+  const modalPrevention = document.getElementById('modalPrevention');
+  const closeTreatment = document.getElementById('closeTreatment');
+
+  const historyBtn = document.getElementById('historyBtn');
+  const historyPanel = document.getElementById('historyPanel');
+  const historyList = document.getElementById('historyList');
+  const closeHistory = document.getElementById('closeHistory');
+
+  /**************************************
+   * App state
+   **************************************/
+  let currentFile = null;
+  let localPreviewDataUrl = null;
+  let lastDetection = null;
+
+  /**************************************
+   * Helpers
+   **************************************/
+  function showAlert(msg){
+    // small non-blocking alert alternative
+    try {
+      // toast-like small overlay (simple)
+      const existing = document.getElementById('agro-toast');
+      if(existing) existing.remove();
+      const t = document.createElement('div');
+      t.id = 'agro-toast';
+      t.style.position = 'fixed';
+      t.style.left = '50%';
+      t.style.transform = 'translateX(-50%)';
+      t.style.bottom = '84px';
+      t.style.background = 'rgba(15,23,42,0.9)';
+      t.style.color = '#e6eef6';
+      t.style.padding = '8px 12px';
+      t.style.borderRadius = '8px';
+      t.style.boxShadow = '0 6px 18px rgba(0,0,0,0.6)';
+      t.style.zIndex = 1000;
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(()=> t.remove(), 2200);
+    } catch(e) {
+      alert(msg);
+    }
+  }
+
+  function openModal(el){
+    if(!el) return;
+    el.classList.remove('hidden');
+    el.style.display = 'flex';
+  }
+  function closeModalEl(el){
+    if(!el) return;
+    el.classList.add('hidden');
+    el.style.display = 'none';
+  }
+
+  /**************************************
+   * Populate samples (simple list)
+   **************************************/
+  function populateSamples(){
+    const items = [
+      { crop: 'maize', name: 'Fall Armyworm' },
+      { crop: 'maize', name: 'Maize Stemborer' },
+      { crop: 'maize', name: 'Northern Leaf Blight' },
+      { crop: 'rape', name: 'Aphids' },
+      { crop: 'rape', name: 'Cutworms' },
+      { crop: 'onion', name: 'Thrips' },
+      { crop: 'onion', name: 'Downy Mildew' },
+      { crop: 'tomato', name: 'Early Blight' },
+      { crop: 'tomato', name: 'Whitefly' },
+      { crop: 'soybeans', name: 'Pod Borer' },
+      { crop: 'soybeans', name: 'Soybean Aphids' }
+    ];
+    samplesList.innerHTML = '';
+    items.forEach(it => {
+      const wrap = document.createElement('div');
+      wrap.className = 'flex items-center justify-between bg-slate-800/30 p-2 rounded-md';
+      const left = document.createElement('div');
+      left.className = 'text-sm font-semibold text-red-500';
+      left.textContent = it.name;
+      const right = document.createElement('div');
+      const btn = document.createElement('button');
+      btn.className = 'view-sample-btn bg-gx-teal text-gx-dark px-3 py-1 rounded-md text-xs';
+      btn.textContent = 'View';
+      btn.addEventListener('click', () => {
+        const cropKey = it.crop;
+        const list = PEST_LIBRARY[cropKey] || [];
+        const keyWord = it.name.split(' ')[0].toLowerCase();
+        const found = list.find(p => p.name.toLowerCase().includes(keyWord)) || list[0];
+        if(found) showPestModal(found);
+      });
+      right.appendChild(btn);
+      wrap.appendChild(left);
+      wrap.appendChild(right);
+      samplesList.appendChild(wrap);
+    });
+  }
+  populateSamples();
+
+  toggleSamples.addEventListener('click', () => {
+    if(samplesList.classList.contains('hidden')) {
+      samplesList.classList.remove('hidden');
+      toggleSamples.textContent = 'Hide List';
+    } else {
+      samplesList.classList.add('hidden');
+      toggleSamples.textContent = 'Show List';
+    }
+  });
+
+  /**************************************
+   * File handling & preview
+   **************************************/
+  uploadBtn.addEventListener('click', () => fileInput.click());
+  cameraBtn.addEventListener('click', () => fileInput.click());
+
+  fileInput.addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if(!f) return;
+    currentFile = f;
+    const reader = new FileReader();
+    reader.onload = () => {
+      localPreviewDataUrl = reader.result;
+      yourImg.src = reader.result;
+      refImg.src = reader.result;
+      previewArea.classList.remove('hidden');
+      detectionSummary.classList.add('hidden');
+      // scroll into view
+      previewArea.scrollIntoView({behavior:'smooth'});
+      showAlert('Image loaded');
+    };
+    reader.readAsDataURL(f);
+  });
+
+  resetBtn.addEventListener('click', () => {
+    currentFile = null;
+    localPreviewDataUrl = null;
+    fileInput.value = '';
+    previewArea.classList.add('hidden');
+    detectionSummary.classList.add('hidden');
+    detectedName.textContent = '';
+    detectedLocal.textContent = '';
+    severityPct.textContent = '';
+    severityFill.style.width = '0%';
+  });
+
+  /**************************************
+   * Fake detection
+   **************************************/
+  function FakeDetection(cropKey){
+    const list = PEST_LIBRARY[cropKey] || [];
+    if(!list.length) return null;
+    const pick = list[Math.floor(Math.random()*list.length)];
+    return {
+      id: pick.id,
+      name: pick.name,
+      local: pick.local,
+      cause: pick.causes || pick.causes || '',
+      treatment: pick.treatment,
+      prevention: pick.prevention,
+      severity: typeof pick.severity === 'number' ? pick.severity : (parseInt(pick.severity) || 0)
+    };
+  }
+
+  /**************************************
+   * Show pest modal with details
+   **************************************/
+  function showPestModal(data){
+    modalPestName.textContent = data.name || 'Unknown';
+    modalPestLocal.textContent = data.local || '';
+    // populate new fields: cause, treatment, prevention
+    const causeText = data.cause || data.causes || (data.notes && (data.notes.cause || data.notes.causes)) || 'No cause information available.';
+    const treatText = data.treatment || (data.notes && data.notes.treatment) || 'No treatment information available.';
+    const preventText = data.prevention || (data.notes && data.notes.prevention) || 'No prevention information available.';
+
+    // assign safely (avoid undefined)
+    if(modalCause) modalCause.textContent = causeText;
+    if(modalTreatment) modalTreatment.textContent = treatText;
+    if(modalPrevention) modalPrevention.textContent = preventText;
+
+    const pct = (data.severity || 0);
+    if(modalSeverityFill) modalSeverityFill.style.width = pct + '%';
+    // color per severity (keeps original palette behavior)
+    if(pct >= 70) modalSeverityFill.style.background = '#ff6b6b';
+    else if(pct >= 40) modalSeverityFill.style.background = 'var(--gx-amber)';
+    else modalSeverityFill.style.background = 'var(--gx-teal)';
+    openModal(treatmentModal);
+  }
+
+  closeTreatment.addEventListener('click', () => closeModalEl(treatmentModal));
+
+  /**************************************
+   * Run detection & update summary
+   **************************************/
+  detectBtn.addEventListener('click', () => {
+    if(!currentFile || !localPreviewDataUrl){
+      showAlert('Please upload an image first.');
+      return;
+    }
+    const cropKey = cropSelect.value;
+    const detection = FakeDetection(cropKey);
+    if(!detection){
+      showAlert('No detection data for this crop.');
+      return;
+    }
+    lastDetection = detection;
+
+    detectedName.textContent = detection.name;
+    detectedLocal.textContent = detection.local || '';
+    const pct = detection.severity || 0;
+    severityPct.textContent = pct + '%';
+    severityFill.style.width = pct + '%';
+    if(pct >= 70) severityFill.style.background = '#ff6b6b';
+    else if(pct >= 40) severityFill.style.background = 'var(--gx-amber)';
+    else severityFill.style.background = 'var(--gx-teal)';
+
+    detectionSummary.classList.remove('hidden');
+    detectionSummary.scrollIntoView({behavior:'smooth'});
+  });
+
+  // view treatment
+  viewTreatmentBtn.addEventListener('click', () => {
+    if(!lastDetection){
+      showAlert('Run detection first.');
+      return;
+    }
+    showPestModal(lastDetection);
+  });
+
+  /**************************************
+   * Cloudinary upload with fallback
+   **************************************/
+  async function uploadToCloudinary(file){
+    if(!file) throw new Error('No file to upload');
+    const url = `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/upload`;
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('upload_preset', UPLOAD_PRESET);
+    fd.append('folder', 'pest_detection');
+
+    try {
+      const res = await fetch(url, { method:'POST', body: fd });
+      if(!res.ok){
+        const txt = await res.text();
+        throw new Error('Cloudinary error: ' + res.status + ' ' + txt);
+      }
+      const data = await res.json();
+      return data.secure_url || data.url || null;
+    } catch(err){
+      console.warn('Cloudinary upload failed, will fallback to local data URL.', err);
+      // fallback to local blob/data URL if we have one
+      if(localPreviewDataUrl) return localPreviewDataUrl;
+      throw err;
+    }
+  }
+
+  /**************************************
+   * Save detection record (Cloudinary primary, fallback to dataURL)
+   **************************************/
+  saveBtn.addEventListener('click', async () => {
+    if(!currentFile && !localPreviewDataUrl){
+      showAlert('No image to save.');
+      return;
+    }
+    if(!lastDetection){
+      showAlert('Run detection first before saving.');
+      return;
+    }
+
+    saveBtn.disabled = true;
+    const orig = saveBtn.textContent;
+    saveBtn.textContent = 'Saving...';
+
+    try {
+      // attempt cloud upload
+      const imageUrl = await uploadToCloudinary(currentFile || (await dataUrlToBlob(localPreviewDataUrl)));
+      // build doc
+      const doc = {
+        crop: cropSelect.value,
+        pestId: lastDetection.id,
+        pestName: lastDetection.name,
+        pestLocal: lastDetection.local,
+        severity: lastDetection.severity,
+        imageUrl,
+        createdAt: serverTimestamp(),
+        notes: {
+          treatment: lastDetection.treatment,
+          prevention: lastDetection.prevention,
+          cause: lastDetection.cause || lastDetection.causes || ''
+        }
+      };
+      await addDoc(detectionsCol, doc);
+      showAlert('Saved ✨');
+      saveBtn.textContent = 'Saved';
+      setTimeout(()=> { saveBtn.textContent = orig; saveBtn.disabled = false; }, 1200);
+    } catch(err){
+      console.error('Save failed', err);
+      showAlert('Save failed: ' + (err.message || err));
+      saveBtn.textContent = orig;
+      saveBtn.disabled = false;
+    }
+  });
+
+  // helper convert dataURL to Blob for upload fallback
+  async function dataUrlToBlob(dataUrl){
+    if(!dataUrl) throw new Error('No data URL');
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    return blob;
+  }
+
+  /**************************************
+   * Real-time history listener (Firestore)
+   **************************************/
+  try {
+    const q = query(detectionsCol, orderBy('createdAt','desc'));
+    onSnapshot(q, snapshot => {
+      historyList.innerHTML = '';
+      snapshot.forEach(docSnap => {
+        const d = docSnap.data();
+        const when = d.createdAt && d.createdAt.toDate ? d.createdAt.toDate().toLocaleString() : 'Just now';
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex items-center justify-between bg-slate-800/30 p-2 rounded-md';
+        wrapper.innerHTML = `
+          <div>
+            <div class="font-medium">${escapeHtml(d.pestName || 'Unknown')} <span class="text-xs text-slate-300">(${escapeHtml(d.crop||'')})</span></div>
+            <div class="text-xs text-slate-400">${escapeHtml(when)}</div>
+          </div>
+          <div class="flex gap-2">
+            <button class="view-history-btn bg-gx-teal text-gx-dark px-3 py-1 rounded-md text-xs">View</button>
+          </div>
+        `;
+        wrapper.querySelector('.view-history-btn').addEventListener('click', () => {
+          const modalData = {
+            name: d.pestName,
+            local: d.pestLocal,
+            causes: d.notes?.cause || '',
+            treatment: d.notes?.treatment || '',
+            prevention: d.notes?.prevention || '',
+            severity: d.severity || 0
+          };
+          showPestModal(modalData);
+        });
+        historyList.appendChild(wrapper);
+      });
+    }, err => {
+      console.warn('History listener error', err);
+      // don't crash the app if permission or network issues
+    });
+  } catch(e){
+    console.warn('Could not start history listener', e);
+  }
+
+  function escapeHtml(s){ if(!s) return ''; return s.toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  /**************************************
+   * History panel open/close wiring
+   **************************************/
+  historyBtn.addEventListener('click', () => openModal(historyPanel));
+  closeHistory.addEventListener('click', () => closeModalEl(historyPanel));
+
+  /**************************************
+   * Keyboard global: ESC closes modals
+   **************************************/
+  document.addEventListener('keydown', e => {
+    if(e.key === 'Escape'){
+      closeModalEl(treatmentModal);
+      closeModalEl(historyPanel);
+    }
+  });
+
+  console.log('Pest Detection app ready (JS loaded)');
+</script>
+  <script>
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("service-worker.js")
+      .then(() => console.log("Service Worker Registered"))
+      .catch(err => console.log("Service Worker registration failed: ", err));
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AGRONOVA GX | Marketplace</title>
+
+  <!-- Tailwind & Icons (kept from your originals) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'gx-teal': '#2dd4bf',
+            'gx-amber': '#f59e0b',
+            'gx-dark': '#0f172a',
+            'gx-green': '#10b981',
+          },
+          animation: {
+            'fade-in': 'fadeIn 0.3s ease-in-out',
+            'slide-up': 'slideUp 0.4s ease-out',
+            'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    body { background: linear-gradient(135deg,#0f172a,#020617); min-height:100vh; font-family:'Inter',sans-serif; }
+    .bg-glass { background: rgba(15,23,42,0.7); backdrop-filter: blur(12px); border:1px solid rgba(45,212,191,0.2); }
+    .tab-content { display:none; opacity:0; transform:translateY(10px); }
+    .tab-content.active { display:block; animation:fadeIn 0.3s ease forwards; }
+    .tab-button.active { background: rgba(45,212,191,0.2); border-bottom:2px solid #2dd4bf; color:#2dd4bf; }
+    .product-card { transition: all 0.3s ease; }
+    .product-card:hover { transform: translateY(-5px); box-shadow: 0 10px 25px rgba(13,148,136,0.3); }
+    .profile-pic-preview{ transition: all 0.3s ease; }
+    .profile-pic-preview:hover { transform: scale(1.05); }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(10px);} to{ opacity:1; transform:translateY(0);} }
+    @keyframes slideUp { from { opacity:0; transform:translateY(20px);} to { opacity:1; transform:translateY(0);} }
+    .scrollbar-hide::-webkit-scrollbar { display:none; }
+    .image-upload-container { border:2px dashed rgba(45,212,191,0.5); transition: all .3s ease; }
+    .image-upload-container:hover { border-color: #2dd4bf; background: rgba(45,212,191,0.1); }
+
+    .notif-wrap { position: fixed; top: 1rem; right: 1rem; z-index: 9999; display:flex; flex-direction:column; gap:0.5rem; }
+    .notif { padding:10px 12px; border-radius:8px; color:#041018; font-weight:600; box-shadow:0 6px 16px rgba(2,6,23,0.6); }
+    .notif.success { background: linear-gradient(90deg,#2dd4bf,#10b981); }
+    .notif.error { background: linear-gradient(90deg,#f59e0b,#f97316); }
+
+    .badge { background:#ef4444; color:white; font-size:11px; padding:2px 6px; border-radius:999px; }
+    .history-item { background: rgba(255,255,255,0.03); padding:10px; border-radius:8px; }
+    .clickable { cursor:pointer; }
+  </style>
+</head>
+<body class="flex flex-col items-center p-4 text-slate-100 font-sans pb-24">
+
+  <!-- Notifications -->
+  <div id="notif-wrap" class="notif-wrap" aria-live="polite"></div>
+
+  <!-- Header -->
+  <div class="w-full max-w-2xl mb-6 bg-glass p-6 rounded-2xl shadow-lg">
+    <div class="flex items-center justify-between">
+      <a href="index.html" class="flex items-center text-gx-teal hover:text-gx-amber transition">
+        <i class="fas fa-arrow-left mr-2"></i> Back
+      </a>
+      <h1 class="text-2xl font-bold"><span class="text-gx-teal">AGRO</span><span class="text-gx-amber">MARKET</span></h1>
+      <div class="w-8"></div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="w-full max-w-2xl">
+    <div class="flex overflow-x-auto pb-2 mb-6 scrollbar-hide">
+      <button class="tab-button active px-4 py-2 whitespace-nowrap font-medium rounded-t-lg mr-2" onclick="openTab(event,'buy-tab')">
+        <i class="fas fa-shopping-basket mr-2"></i>Buy
+      </button>
+      <button class="tab-button px-4 py-2 whitespace-nowrap font-medium rounded-t-lg mr-2" onclick="openTab(event,'sell-tab')">
+        <i class="fas fa-tag mr-2"></i>Sell
+      </button>
+      <button id="messages-tab-btn" class="tab-button px-4 py-2 whitespace-nowrap font-medium rounded-t-lg mr-2" onclick="openTab(event,'messages-tab')">
+        <i class="fas fa-comment-dots mr-2"></i>Messages <span id="unread-badge" class="ml-2 badge hidden">0</span>
+      </button>
+      <button class="tab-button px-4 py-2 whitespace-nowrap font-medium rounded-t-lg" onclick="openTab(event,'profile-tab')">
+        <i class="fas fa-user mr-2"></i>Profile
+      </button>
+    </div>
+
+    <div class="bg-glass rounded-xl p-6 shadow-lg">
+      <!-- BUY -->
+      <div id="buy-tab" class="tab-content active">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-xl font-bold text-gx-teal"><i class="fas fa-search mr-2"></i>Browse Listings</h2>
+          <div class="relative">
+            <input id="search-input" type="text" placeholder="Search crops..." class="bg-slate-800 border border-slate-700 rounded-lg py-1 pl-8 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-gx-teal">
+            <i class="fas fa-search absolute left-2 top-2 text-slate-400"></i>
+          </div>
+        </div>
+        <div id="listings-container" class="grid grid-cols-1 gap-4">
+          <!-- listings render here -->
+        </div>
+      </div>
+
+      <!-- SELL -->
+      <div id="sell-tab" class="tab-content">
+        <h2 class="text-xl font-bold mb-4 text-gx-amber"><i class="fas fa-plus-circle mr-2"></i>List Your Produce</h2>
+        <div class="space-y-4">
+          <div class="image-upload-container rounded-xl p-4 text-center cursor-pointer" onclick="document.getElementById('crop-image').click()">
+            <input type="file" id="crop-image" accept="image/*" class="hidden">
+            <div id="image-preview-container" class="flex flex-col items-center justify-center py-6">
+              <i class="fas fa-camera text-3xl text-gx-teal mb-2"></i>
+              <p class="text-sm">Tap to upload crop photo</p>
+              <p class="text-xs text-slate-400">Recommended size: 800x800px</p>
+            </div>
+            <img id="crop-image-preview" src="" alt="" class="hidden w-full h-48 object-contain rounded-lg">
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label class="block text-sm font-medium mb-1">Crop Name</label>
+              <input id="listing-name" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-gx-teal">
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-sm font-medium mb-1">Quantity</label>
+                <div class="flex">
+                  <input id="listing-quantity" type="number" class="w-full bg-slate-800 border border-slate-700 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-gx-teal">
+                  <select id="listing-unit" class="ml-2 bg-slate-800 border border-slate-700 rounded-lg px-2 focus:outline-none focus:ring-2 focus:ring-gx-teal">
+                    <option>kg</option><option>bags</option><option>tons</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-1">Price (ZMW)</label>
+                <input id="listing-price" type="number" class="w-full bg-slate-800 border border-slate-700 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-gx-teal">
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium mb-1">Description</label>
+              <textarea id="listing-description" rows="3" class="w-full bg-slate-800 border border-slate-700 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-gx-teal"></textarea>
+            </div>
+          </div>
+
+          <div class="flex space-x-3 pt-2">
+            <button id="clear-listing" class="flex-grow bg-slate-700 hover:bg-slate-600 text-white py-2 px-4 rounded-lg transition"><i class="fas fa-times mr-2"></i>Clear</button>
+            <button id="save-listing" class="flex-grow bg-gx-teal hover:bg-gx-teal/90 text-gx-dark font-medium py-2 px-4 rounded-lg transition"><i class="fas fa-save mr-2"></i>Save Listing</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MESSAGES -->
+      <div id="messages-tab" class="tab-content">
+        <h2 class="text-xl font-bold mb-4 text-gx-teal"><i class="fas fa-comments mr-2"></i>Messages</h2>
+        <div class="grid grid-cols-1 gap-4">
+          <div class="bg-slate-800 p-3 rounded-lg">
+            <div class="flex items-center justify-between mb-3">
+              <input id="conv-search" type="text" placeholder="Search conversations..." class="bg-slate-900 border border-slate-700 rounded-lg py-1 px-3 text-sm w-full focus:outline-none focus:ring-2 focus:ring-gx-teal">
+            </div>
+            <div id="conversations-list" class="max-h-64 overflow-auto space-y-2">
+              <!-- conversations -->
+            </div>
+          </div>
+
+          <div id="chat-box" class="bg-slate-800 p-4 rounded-lg hidden flex-col" style="min-height:240px;">
+            <div id="chat-header" class="flex items-center justify-between mb-3">
+              <div class="flex items-center">
+                <img id="chat-seller-avatar" src="" class="w-10 h-10 rounded-full mr-3">
+                <div>
+                  <div id="chat-seller-name" class="font-semibold"></div>
+                  <div id="chat-seller-phone" class="text-xs text-slate-400"></div>
+                </div>
+              </div>
+              <button id="close-chat" class="text-slate-400 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="chat-messages" class="flex-1 overflow-auto pb-2 mb-3" style="max-height:280px;"></div>
+            <div class="flex items-center">
+              <input id="chat-input" type="text" placeholder="Type a message..." class="bg-slate-900 border border-slate-700 rounded-lg py-2 px-3 text-sm w-full focus:outline-none focus:ring-2 focus:ring-gx-teal">
+              <button id="send-chat" class="ml-2 bg-gx-teal hover:bg-gx-teal/90 text-gx-dark py-2 px-3 rounded-lg"><i class="fas fa-paper-plane"></i></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PROFILE -->
+      <div id="profile-tab" class="tab-content">
+        <h2 class="text-xl font-bold mb-4 text-gx-teal"><i class="fas fa-user-cog mr-2"></i>Your Profile</h2>
+        <div class="space-y-6">
+          <div class="flex flex-col items-center">
+            <div class="relative">
+              <img id="profile-pic-preview" src="https://randomuser.me/api/portraits/lego/1.jpg" class="profile-pic-preview w-24 h-24 rounded-full object-cover border-2 border-gx-teal clickable" title="Click to change">
+              <button onclick="document.getElementById('profile-pic').click()" class="absolute bottom-0 right-0 bg-gx-teal text-gx-dark rounded-full p-1 hover:bg-gx-teal/90 transition">
+                <i class="fas fa-camera text-xs"></i>
+              </button>
+              <input type="file" id="profile-pic" accept="image/*" class="hidden">
+            </div>
+            <h3 id="profile-name" class="text-lg font-semibold mt-2"></h3>
+          </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium mb-1">Full Name</label>
+            <input id="full-name" type="text" value="" class="w-full bg-slate-800 border border-slate-700 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-gx-teal">
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium mb-1">Phone Number (required for Sellers)</label>
+            <input id="phone" type="tel" value="" class="w-full bg-slate-800 border border-slate-700 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-gx-teal">
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium mb-1">Location</label>
+            <select id="profile-location" class="w-full bg-slate-800 border border-slate-700 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-gx-teal">
+              <option>Lusaka</option><option>Ndola</option><option>Kitwe</option><option>Livingstone</option><option>Kabwe</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium mb-1">Role</label>
+            <select id="profile-role" class="w-full bg-slate-800 border border-slate-700 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-gx-teal">
+              <option value="seller">Seller</option><option value="buyer">Buyer</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium mb-1">Bio</label>
+            <textarea id="profile-bio" rows="3" class="w-full bg-slate-800 border border-slate-700 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-gx-teal"></textarea>
+          </div>
+        </div>
+
+        <div class="flex space-x-3 pt-2">
+          <button id="cancel-profile" class="flex-grow bg-slate-700 hover:bg-slate-600 text-white py-2 px-4 rounded-lg transition"><i class="fas fa-times mr-2"></i>Cancel</button>
+          <button id="save-profile" class="flex-grow bg-gx-teal hover:bg-gx-teal/90 text-gx-dark font-medium py-2 px-4 rounded-lg transition"><i class="fas fa-save mr-2"></i>Save Profile</button>
+        </div>
+
+        <div class="pt-6">
+          <h3 class="font-semibold text-gx-amber mb-3 flex items-center"><i class="fas fa-history mr-2"></i>Your Listings</h3>
+          <div id="history-list" class="space-y-3"></div>
+        </div>
+
+      </div> <!-- end profile-tab -->
+
+    </div> <!-- end bg-glass -->
+  </div> <!-- end main container -->
+
+  <!-- Listing / Seller Modal -->
+  <div id="product-modal" class="fixed inset-0 bg-black bg-opacity-70 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-800 rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto animate-slide-up">
+      <div class="sticky top-0 bg-slate-800 p-4 flex justify-between items-center border-b border-slate-700">
+        <h3 id="product-modal-title" class="text-xl font-bold"></h3>
+        <button onclick="closeProductModal()" class="text-slate-400 hover:text-white"><i class="fas fa-times text-xl"></i></button>
+      </div>
+      <div class="p-6">
+        <div class="flex justify-center mb-4">
+          <img id="product-modal-image" src="" alt="" class="h-48 object-contain rounded-lg bg-slate-700 p-4">
+        </div>
+        <div class="mb-4">
+          <div class="flex justify-between items-center mb-2">
+            <h4 class="font-semibold text-lg" id="product-name"></h4>
+            <span class="text-gx-amber font-bold text-xl" id="product-price"></span>
+          </div>
+          <p class="text-sm text-slate-400 mb-3" id="product-details"></p>
+
+          <div class="flex items-center text-sm">
+            <img id="seller-avatar" src="" class="w-8 h-8 rounded-full mr-2 clickable" title="View seller profile">
+            <div>
+              <span id="seller-name" class="font-medium clickable" title="View seller profile"></span>
+              <div class="flex items-center">
+                <span class="text-yellow-400 mr-1"><i class="fas fa-star"></i></span>
+                <span id="seller-rating">4.8</span>
+                <span class="text-slate-500 mx-1">•</span>
+                <span id="seller-location" class="text-slate-400"></span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="mb-4">
+          <h4 class="font-semibold text-gx-teal mb-2">Description</h4>
+          <p id="product-description" class="text-sm"></p>
+        </div>
+
+        <div class="mb-4">
+          <h4 class="font-semibold text-gx-teal mb-2">Available Quantity</h4>
+          <p id="product-quantity" class="text-sm"></p>
+        </div>
+
+        <div class="flex space-x-3 mt-6 mb-2">
+          <a id="whatsapp-link" target="_blank" rel="noopener" class="flex-grow bg-slate-700 hover:bg-slate-600 text-white py-2 px-4 rounded-lg transition flex items-center justify-center">
+            <i class="fab fa-whatsapp mr-2"></i> WhatsApp
+          </a>
+          <a id="messenger-link" target="_blank" rel="noopener" class="flex-grow bg-blue-600 hover:bg-blue-500 text-white py-2 px-4 rounded-lg transition flex items-center justify-center">
+            <i class="fab fa-facebook-messenger mr-2"></i> Messenger
+          </a>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <button id="open-chat-from-modal" class="bg-gx-teal text-gx-dark py-2 px-3 rounded-lg"><i class="fas fa-comment-dots mr-2"></i> Message Seller</button>
+          <div class="text-xs text-slate-400">Posted: <span id="product-posted-at">—</span></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom nav preserved with Market active -->
+<div class="fixed bottom-0 left-0 right-0 bg-slate-800 py-3 px-4 shadow-2xl">
+  <div class="relative flex justify-around max-w-md mx-auto">
+    <a href="index.html" class="flex flex-col items-center text-slate-300 p-2 rounded-lg w-16">
+      <i class="fas fa-home text-xl"></i>
+      <span class="text-xs mt-1">Home</span>
+    </a>
+    <a href="pest.html" class="flex flex-col items-center text-slate-300 p-2 rounded-lg w-16">
+      <i class="fas fa-bug text-xl"></i>
+      <span class="text-xs mt-1">Pests</span>
+    </a>
+    <a href="market.html" class="flex flex-col items-center text-gx-teal p-2 rounded-lg w-16 active">
+      <i class="fas fa-shopping-basket text-xl"></i>
+      <span class="text-xs mt-1">Market</span>
+    </a>
+    <a href="agro-learn.html" class="flex flex-col items-center text-slate-300 p-2 rounded-lg w-16">
+      <i class="fas fa-graduation-cap text-xl"></i>
+      <span class="text-xs mt-1">Learn</span>
+    </a>
+    <a href="profile.html" class="flex flex-col items-center text-slate-300 p-2 rounded-lg w-16">
+      <i class="fas fa-user text-xl"></i>
+      <span class="text-xs mt-1">Profile</span>
+    </a>
+  </div>
+</div>
+
+  <!-- App logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp,
+      setDoc, doc, getDoc, where, getDocs
+    } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+
+    // ---------- CONFIG ----------
+    const firebaseConfig = {
+      apiKey: "AIzaSyBQeF0SNb09KiWILy1aM1zMzrfU5CmG4uE",
+      authDomain: "agro-nova-gx.firebaseapp.com",
+      projectId: "agro-nova-gx",
+      storageBucket: "agro-nova-gx.firebasestorage.app",
+      messagingSenderId: "89896917173",
+      appId: "1:89896917173:web:82014f5a5a458d6e3206fc",
+      measurementId: "G-SX2BYJMXCB"
+    };
+
+    // Cloudinary unsigned
+    const CLOUDINARY_CLOUD = 'dwgcapelz';
+    const CLOUDINARY_UNSIGNED_PRESET = 'agronova_unsigned';
+    const CLOUDINARY_UPLOAD_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/upload`;
+
+    // init
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // UI refs
+    const listingsContainer = document.getElementById('listings-container');
+    const searchInput = document.getElementById('search-input');
+
+    const cropFileInput = document.getElementById('crop-image');
+    const cropPreview = document.getElementById('crop-image-preview');
+    const cropPreviewContainer = document.getElementById('image-preview-container');
+
+    const listingNameInput = document.getElementById('listing-name');
+    const listingQuantityInput = document.getElementById('listing-quantity');
+    const listingUnitSelect = document.getElementById('listing-unit');
+    const listingPriceInput = document.getElementById('listing-price');
+    const listingDescriptionInput = document.getElementById('listing-description');
+    const saveListingBtn = document.getElementById('save-listing');
+    const clearListingBtn = document.getElementById('clear-listing');
+
+    // profile refs
+    const profilePicInput = document.getElementById('profile-pic');
+    const profilePicPreview = document.getElementById('profile-pic-preview');
+    const profileNameHeading = document.getElementById('profile-name');
+    const fullNameInput = document.getElementById('full-name');
+    const phoneInput = document.getElementById('phone');
+    const profileLocationSelect = document.getElementById('profile-location');
+    const profileRoleSelect = document.getElementById('profile-role');
+    const profileBio = document.getElementById('profile-bio');
+    const saveProfileBtn = document.getElementById('save-profile');
+    const cancelProfileBtn = document.getElementById('cancel-profile');
+
+    // messages UI
+    const conversationsList = document.getElementById('conversations-list');
+    const chatBox = document.getElementById('chat-box');
+    const chatHeaderName = document.getElementById('chat-seller-name');
+    const chatHeaderAvatar = document.getElementById('chat-seller-avatar');
+    const chatHeaderPhone = document.getElementById('chat-seller-phone');
+    const chatMessages = document.getElementById('chat-messages');
+    const chatInput = document.getElementById('chat-input');
+    const sendChatBtn = document.getElementById('send-chat');
+    const closeChatBtn = document.getElementById('close-chat');
+    const unreadBadge = document.getElementById('unread-badge');
+
+    // modal
+    const modalTitle = document.getElementById('product-modal-title');
+    const modalImage = document.getElementById('product-modal-image');
+    const modalName = document.getElementById('product-name');
+    const modalPrice = document.getElementById('product-price');
+    const modalDetails = document.getElementById('product-details');
+    const modalDesc = document.getElementById('product-description');
+    const modalQuantity = document.getElementById('product-quantity');
+    const modalSellerName = document.getElementById('seller-name');
+    const modalSellerAvatar = document.getElementById('seller-avatar');
+    const modalSellerLocation = document.getElementById('seller-location');
+    const modalPostedAt = document.getElementById('product-posted-at');
+    const whatsappLink = document.getElementById('whatsapp-link');
+    const messengerLink = document.getElementById('messenger-link');
+    const openChatFromModalBtn = document.getElementById('open-chat-from-modal');
+
+    // history & local
+    const PROFILE_KEY = 'agronova_profile_v1';
+    const HISTORY_KEY = 'agronova_history_v1';
+
+    let selectedCropFile = null;
+    let selectedProfileFile = null;
+    let listingsCache = [];
+    let messagesUnsub = null;
+    let currentConversationId = null;
+
+    // helpers
+    function notify(msg, type='success', t=3500) {
+      const wrap = document.getElementById('notif-wrap');
+      const el = document.createElement('div'); el.className = 'notif ' + (type==='error' ? 'error' : 'success'); el.textContent = (type==='error' ? '⚠︎ ' : '✓ ') + msg;
+      wrap.prepend(el);
+      setTimeout(()=> { el.style.transition='opacity 300ms'; el.style.opacity='0'; setTimeout(()=> el.remove(),300); }, t);
+    }
+    function escapeHtml(s){ if (s===undefined||s===null) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'); }
+    function getLocalUserId(){ let id = localStorage.getItem('agronova_userid_v1'); if (!id) { id = 'user_' + Math.random().toString(36).slice(2,10); localStorage.setItem('agronova_userid_v1', id); } return id; }
+
+    // profile local load/save
+    function loadProfileLocalFull() {
+      const raw = localStorage.getItem(PROFILE_KEY);
+      if (!raw) {
+        profileNameHeading.textContent = '';
+        fullNameInput.value = '';
+        phoneInput.value = '';
+        profileLocationSelect.value = 'Lusaka';
+        profileRoleSelect.value = 'seller';
+        profileBio.value = '';
+        profilePicPreview.src = 'https://randomuser.me/api/portraits/lego/1.jpg';
+        return null;
+      }
+      try {
+        const p = JSON.parse(raw);
+        profileNameHeading.textContent = p.name || '';
+        fullNameInput.value = p.name || '';
+        phoneInput.value = p.phone || '';
+        profileLocationSelect.value = p.location || 'Lusaka';
+        profileRoleSelect.value = p.role || 'seller';
+        profileBio.value = p.bio || '';
+        profilePicPreview.src = p.avatarUrl || 'https://randomuser.me/api/portraits/lego/1.jpg';
+        return p;
+      } catch(e) { console.warn(e); return null; }
+    }
+    function saveProfileLocal(obj) { localStorage.setItem(PROFILE_KEY, JSON.stringify(obj)); }
+
+    function loadHistory(){ try{ const r = localStorage.getItem(HISTORY_KEY); return r ? JSON.parse(r) : []; }catch(e){return [];} }
+    function saveHistory(h){ localStorage.setItem(HISTORY_KEY, JSON.stringify(h)); renderHistory(); }
+    function pushHistoryEntry(entry){ const h = loadHistory(); h.unshift(entry); saveHistory(h); }
+
+    function renderHistory(){
+      const wrap = document.getElementById('history-list'); wrap.innerHTML=''; const h = loadHistory();
+      if (!h.length) { wrap.innerHTML = '<div class="text-slate-400">No listings posted yet.</div>'; return; }
+      h.forEach(e => {
+        const d = document.createElement('div'); d.className='history-item flex items-center justify-between';
+        d.innerHTML = `<div><div class="font-semibold">${escapeHtml(e.name)}</div><div class="text-xs text-slate-400">${escapeHtml(e.quantity)} ${escapeHtml(e.unit)} • ${new Date(e.postedAt).toLocaleString()}</div></div><div class="text-right"><div class="text-gx-amber font-bold">ZMW ${escapeHtml(String(e.price))}</div><div class="text-xs text-slate-300 mt-1">${escapeHtml(e.status||'Posted')}</div></div>`;
+        wrap.appendChild(d);
+      });
+    }
+
+    // Cloudinary unsigned upload
+    async function uploadToCloudinary(file) {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('upload_preset', CLOUDINARY_UNSIGNED_PRESET);
+      const res = await fetch(CLOUDINARY_UPLOAD_URL, { method: 'POST', body: fd });
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error('Cloudinary upload failed: ' + text);
+      }
+      const json = await res.json();
+      return json.secure_url;
+    }
+
+    // file input handling
+    cropFileInput.addEventListener('change', (e) => {
+      if (!e.target.files || !e.target.files[0]) return;
+      selectedCropFile = e.target.files[0];
+      const r = new FileReader();
+      r.onload = ev => { cropPreview.src = ev.target.result; cropPreview.classList.remove('hidden'); cropPreviewContainer.classList.add('hidden'); };
+      r.readAsDataURL(selectedCropFile);
+    });
+
+    profilePicInput.addEventListener('change', (e) => {
+      if (!e.target.files || !e.target.files[0]) return;
+      selectedProfileFile = e.target.files[0];
+      const r = new FileReader();
+      r.onload = ev => { profilePicPreview.src = ev.target.result; };
+      r.readAsDataURL(selectedProfileFile);
+    });
+
+    // Save profile to Firestore + local
+    saveProfileBtn.addEventListener('click', async () => {
+      saveProfileBtn.disabled = true; saveProfileBtn.innerHTML = 'Saving...';
+      try {
+        const name = fullNameInput.value.trim();
+        const phone = phoneInput.value.trim();
+        const role = profileRoleSelect.value;
+        if (role === 'seller' && !phone) { notify('Phone number is required for sellers','error'); saveProfileBtn.disabled=false; saveProfileBtn.innerHTML='Save Profile'; return; }
+
+        let avatarUrl = profilePicPreview.src;
+        if (selectedProfileFile) {
+          avatarUrl = await uploadToCloudinary(selectedProfileFile);
+          profilePicPreview.src = avatarUrl;
+        }
+
+        const userId = getLocalUserId();
+        const profileObj = { id: userId, name, phone, location: profileLocationSelect.value || 'Lusaka', role, bio: profileBio.value.trim() || '', avatarUrl, updatedAt: serverTimestamp() };
+
+        saveProfileLocal(profileObj);
+        await setDoc(doc(db, 'users', userId), profileObj);
+        profileNameHeading.textContent = name || '';
+        notify('Profile saved','success');
+        renderHistory();
+      } catch(err) {
+        console.error(err); notify('Failed to save profile','error');
+      } finally {
+        saveProfileBtn.disabled = false; saveProfileBtn.innerHTML = '<i class="fas fa-save mr-2"></i>Save Profile';
+        selectedProfileFile = null;
+      }
+    });
+
+    cancelProfileBtn.addEventListener('click', () => {
+      loadProfileLocalFull(); notify('Canceled edits','success');
+    });
+
+    // Clear listing
+    clearListingBtn.addEventListener('click', () => {
+      listingNameInput.value=''; listingQuantityInput.value=''; listingUnitSelect.value='kg'; listingPriceInput.value=''; listingDescriptionInput.value='';
+      cropPreview.src=''; cropPreview.classList.add('hidden'); cropPreviewContainer.classList.remove('hidden'); selectedCropFile = null;
+    });
+
+    // Save listing to Firestore
+    saveListingBtn.addEventListener('click', async () => {
+      const profile = loadProfileLocalFull();
+      if (!profile || !profile.name) { notify('Please complete and save your profile before posting','error'); openTab(null,'profile-tab'); return; }
+      if (profile.role === 'seller' && (!profile.phone || profile.phone.trim()==='')) { notify('Sellers must have a phone number','error'); openTab(null,'profile-tab'); return; }
+
+      const name = listingNameInput.value.trim();
+      const qty = Number(listingQuantityInput.value || 0);
+      const unit = listingUnitSelect.value;
+      const price = Number(listingPriceInput.value || 0);
+      const description = listingDescriptionInput.value.trim();
+
+      if (!name) { notify('Enter crop name','error'); return; }
+      if (!qty || qty <= 0) { notify('Enter valid quantity','error'); return; }
+      if (!price || price <= 0) { notify('Enter valid price','error'); return; }
+
+      saveListingBtn.disabled = true; saveListingBtn.innerHTML = 'Saving...';
+      try {
+        let imageUrl = '';
+        if (selectedCropFile) {
+          imageUrl = await uploadToCloudinary(selectedCropFile);
+        }
+
+        const userId = getLocalUserId();
+        const docRef = await addDoc(collection(db, 'marketplace_listings'), {
+          name, quantity: qty, unit, price, description, imageUrl,
+          sellerId: userId, sellerName: profile.name || '', sellerPhone: profile.phone || '', sellerLocation: profile.location || '', sellerAvatar: profile.avatarUrl || '',
+          createdAt: serverTimestamp()
+        });
+
+        pushHistoryEntry({ name, quantity: qty, unit, price, postedAt: Date.now(), status: 'Posted', id: docRef.id });
+        notify('Listing posted','success');
+        clearListingBtn.click();
+        openTab(null,'buy-tab');
+      } catch(err) {
+        console.error(err); notify('Failed to post listing','error');
+      } finally {
+        saveListingBtn.disabled = false; saveListingBtn.innerHTML = '<i class="fas fa-save mr-2"></i>Save Listing';
+      }
+    });
+
+    // Build listing card with clickable seller area
+    function buildListingCard(l) {
+      const card = document.createElement('div'); card.className = 'product-card bg-slate-800 rounded-xl overflow-hidden cursor-pointer animate-slide-up';
+      const inner = document.createElement('div'); inner.className='flex';
+
+      const imgWrap = document.createElement('div'); imgWrap.className = 'w-24 h-24 bg-gradient-to-br from-amber-100 to-amber-300 flex items-center justify-center';
+      const img = document.createElement('img'); img.src = l.imageUrl || 'https://cdn.pixabay.com/photo/2013/07/13/11/34/maize-157792_640.png'; img.alt = l.name || 'Crop'; img.className='h-20 object-contain';
+      imgWrap.appendChild(img);
+
+      const info = document.createElement('div'); info.className = 'p-3 flex-grow';
+      const phoneVisible = l.sellerPhone ? `<span class="ml-2 text-xs text-slate-300">📞 ${escapeHtml(l.sellerPhone)}</span>` : '';
+      info.innerHTML = `
+        <div class="flex justify-between">
+          <h3 class="font-semibold">${escapeHtml(l.name || '')}</h3>
+          <span class="text-gx-amber font-bold">ZMW ${escapeHtml(String(l.price || '0'))}</span>
+        </div>
+        <p class="text-xs text-slate-400 mb-1">${escapeHtml(String(l.quantity || ''))} ${escapeHtml(l.unit || '')} • ${escapeHtml(l.sellerLocation || '')} ${phoneVisible}</p>
+        <div class="flex items-center text-xs">
+          <img src="${escapeHtml(l.sellerAvatar || 'https://randomuser.me/api/portraits/lego/1.jpg')}" class="w-5 h-5 rounded-full mr-1 clickable seller-click" data-seller-id="${escapeHtml(l.sellerId||'')}" data-listing='${escapeHtml(JSON.stringify(l))}'>
+          <span class="seller-click clickable" data-seller-id="${escapeHtml(l.sellerId||'')}" data-listing='${escapeHtml(JSON.stringify(l))}'>${escapeHtml(l.sellerName || 'Seller')}</span>
+          <span class="ml-2 text-yellow-400"><i class="fas fa-star"></i> 4.8</span>
+        </div>
+      `;
+
+      inner.appendChild(imgWrap); inner.appendChild(info); card.appendChild(inner);
+
+      // open modal when clicking card (not on seller)
+      card.addEventListener('click', (ev) => {
+        // if click originated on seller elements, ignore here (they have their own handler)
+        if (ev.target.closest('.seller-click')) return;
+        openListingModal(l);
+      });
+
+      return card;
+    }
+
+    function renderListings(arr) {
+      listingsContainer.innerHTML = '';
+      const q = (searchInput.value || '').toLowerCase().trim();
+      const filtered = arr.filter(l => {
+        if (!q) return true;
+        return (l.name||'').toLowerCase().includes(q) || (l.description||'').toLowerCase().includes(q) || (l.sellerName||'').toLowerCase().includes(q) || (l.sellerLocation||'').toLowerCase().includes(q);
+      });
+      if (!filtered.length) { listingsContainer.innerHTML = '<div class="text-slate-400 text-center py-6">No listings yet. Be the first to post!</div>'; return; }
+      filtered.forEach(l => listingsContainer.appendChild(buildListingCard(l)));
+      // attach seller click handlers
+      document.querySelectorAll('.seller-click').forEach(el => {
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const listing = JSON.parse(el.getAttribute('data-listing') || '{}');
+          openSellerProfileFromListing(listing);
+        });
+      });
+    }
+
+    // open listing modal
+    function openListingModal(l) {
+      modalTitle.textContent = l.name || '';
+      modalImage.src = l.imageUrl || '';
+      modalName.textContent = l.name || '';
+      modalPrice.textContent = 'ZMW ' + (l.price || '');
+      modalDetails.textContent = `${l.quantity || ''} ${l.unit || ''} • ${l.sellerLocation || ''}`;
+      modalDesc.textContent = l.description || '';
+      modalQuantity.textContent = `${l.quantity || ''} ${l.unit || ''}`;
+      modalSellerName.textContent = l.sellerName || '';
+      modalSellerAvatar.src = l.sellerAvatar || 'https://randomuser.me/api/portraits/lego/1.jpg';
+      modalSellerLocation.textContent = l.sellerLocation || '';
+      modalPostedAt.textContent = l.createdAt ? (new Date(l.createdAt.seconds*1000).toLocaleString()) : '—';
+
+      const phone = (l.sellerPhone || '').replace(/\D/g,'');
+      if (phone) {
+        whatsappLink.href = `https://wa.me/${phone}?text=${encodeURIComponent("Hello, I'm interested in your listing: "+(l.name||''))}`;
+        whatsappLink.style.pointerEvents = 'auto'; whatsappLink.classList.remove('opacity-50');
+      } else { whatsappLink.href='#'; whatsappLink.style.pointerEvents='none'; whatsappLink.classList.add('opacity-50'); }
+
+      if (l.sellerMessenger) {
+        messengerLink.href = `https://m.me/${encodeURIComponent(l.sellerMessenger)}`;
+        messengerLink.style.pointerEvents = 'auto'; messengerLink.classList.remove('opacity-50');
+      } else {
+        messengerLink.href = '#'; messengerLink.style.pointerEvents = 'none'; messengerLink.classList.add('opacity-50');
+      }
+
+      // seller avatar/name click opens seller profile
+      modalSellerAvatar.onclick = () => openSellerProfileFromListing(l);
+      modalSellerName.onclick = () => openSellerProfileFromListing(l);
+
+      openChatFromModalBtn.onclick = () => {
+        startOrOpenConversation(l.sellerId, l.sellerName, l.sellerPhone, l.sellerAvatar);
+        openTab(null,'messages-tab');
+        closeProductModal();
+      };
+
+      document.getElementById('product-modal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeProductModal() {
+      const m = document.getElementById('product-modal'); if (m) m.classList.add('hidden'); document.body.style.overflow='';
+    }
+    window.closeProductModal = closeProductModal;
+
+    // When user clicks seller avatar/name in card -> open profile modal (we'll reuse product modal but show seller details + contact)
+    function openSellerProfileFromListing(listing) {
+      // Build a simple overlay with seller info and contact buttons
+      const seller = {
+        id: listing.sellerId,
+        name: listing.sellerName,
+        phone: listing.sellerPhone,
+        avatar: listing.sellerAvatar,
+        location: listing.sellerLocation,
+        bio: listing.sellerBio || ''
+      };
+      // populate modal but focusing on seller
+      modalTitle.textContent = seller.name || 'Seller';
+      modalImage.src = seller.avatar || '';
+      modalName.textContent = '';
+      modalPrice.textContent = '';
+      modalDetails.textContent = seller.location || '';
+      modalDesc.textContent = seller.bio || '';
+      modalQuantity.textContent = '';
+      modalSellerName.textContent = seller.name || '';
+      modalSellerAvatar.src = seller.avatar || 'https://randomuser.me/api/portraits/lego/1.jpg';
+      modalSellerLocation.textContent = seller.location || '';
+      modalPostedAt.textContent = 'Seller profile';
+
+      const phone = (seller.phone || '').replace(/\D/g,'');
+      if (phone) {
+        whatsappLink.href = `https://wa.me/${phone}?text=${encodeURIComponent("Hello "+(seller.name||'')+", I saw your listing on Agronova GX")}`;
+        whatsappLink.style.pointerEvents = 'auto'; whatsappLink.classList.remove('opacity-50');
+      } else { whatsappLink.href='#'; whatsappLink.style.pointerEvents='none'; whatsappLink.classList.add('opacity-50'); }
+
+      messengerLink.href = '#'; messengerLink.style.pointerEvents='none'; messengerLink.classList.add('opacity-50');
+
+      openChatFromModalBtn.onclick = () => {
+        startOrOpenConversation(seller.id, seller.name, seller.phone, seller.avatar);
+        openTab(null,'messages-tab');
+        closeProductModal();
+      };
+
+      document.getElementById('product-modal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    // LISTEN to marketplace_listings in real time
+    const listingsQuery = query(collection(db, 'marketplace_listings'), orderBy('createdAt','desc'));
+    onSnapshot(listingsQuery, (snap) => {
+      const arr = [];
+      snap.forEach(d => { const data = d.data(); data.id = d.id; arr.push(data); });
+      listingsCache = arr;
+      renderListings(listingsCache);
+    }, (err) => { console.error('listings listener', err); notify('Failed to load listings','error'); });
+
+    // Conversations & messages (basic)
+    const myId = getLocalUserId();
+    const convsQuery = query(collection(db, 'conversations'), where('participants','array-contains', myId));
+    onSnapshot(convsQuery, snap => {
+      const convs = [];
+      snap.forEach(d => { const c = d.data(); c.id = d.id; convs.push(c); });
+      renderConversations(convs);
+      const unreadCount = convs.reduce((acc,c) => acc + (c.unread && c.unread[myId] ? c.unread[myId] : 0), 0);
+      if (unreadCount > 0) { unreadBadge.textContent = unreadCount; unreadBadge.classList.remove('hidden'); } else unreadBadge.classList.add('hidden');
+    }, err => { /* no-op */ });
+
+    function renderConversations(convs) {
+      conversationsList.innerHTML = '';
+      if (!convs.length) { conversationsList.innerHTML = '<div class="text-slate-400">No conversations yet.</div>'; return; }
+      convs.forEach(c => {
+        const div = document.createElement('div'); div.className = 'p-2 rounded-lg hover:bg-slate-900 cursor-pointer flex items-center justify-between';
+        const left = document.createElement('div'); left.className='flex items-center';
+        const avatar = document.createElement('img'); avatar.src = c.otherAvatar || 'https://randomuser.me/api/portraits/lego/1.jpg'; avatar.className='w-10 h-10 rounded-full mr-3';
+        const info = document.createElement('div'); info.innerHTML = `<div class="font-semibold">${escapeHtml(c.otherName||'')}</div><div class="text-xs text-slate-400">${escapeHtml(c.lastMessage||'')}</div>`;
+        left.appendChild(avatar); left.appendChild(info);
+        const right = document.createElement('div'); right.className='text-right';
+        const time = document.createElement('div'); time.className='text-xs text-slate-400'; time.textContent = c.lastUpdated ? (new Date(c.lastUpdated.seconds*1000).toLocaleString()) : '';
+        const badge = document.createElement('div'); badge.className='badge mt-2'; badge.textContent = (c.unread && c.unread[myId]) ? c.unread[myId] : ''; if (!(c.unread && c.unread[myId])) badge.style.display='none';
+        right.appendChild(time); right.appendChild(badge);
+        div.appendChild(left); div.appendChild(right);
+        div.addEventListener('click', () => openConversationById(c.id));
+        conversationsList.appendChild(div);
+      });
+    }
+
+    // start or open conversation (creates doc id deterministic by two user ids)
+    async function startOrOpenConversation(sellerId, sellerName, sellerPhone, sellerAvatar) {
+      const me = loadProfileLocalFull();
+      if (!me || !me.name) { notify('Please save your profile before messaging','error'); openTab(null,'profile-tab'); return; }
+      const a = [getLocalUserId(), sellerId].sort();
+      const convId = 'conv_' + a.join('_');
+      const convRef = doc(db, 'conversations', convId);
+      const convSnap = await getDoc(convRef);
+      if (!convSnap.exists()) {
+        await setDoc(convRef, {
+          id: convId,
+          participants: [getLocalUserId(), sellerId],
+          lastMessage: '',
+          lastUpdated: serverTimestamp(),
+          otherId: sellerId,
+          otherName: sellerName || '',
+          otherAvatar: sellerAvatar || '',
+          unread: { [sellerId]: 0, [getLocalUserId()]: 0 }
+        });
+      }
+      openConversationById(convId);
+    }
+
+    async function openConversationById(convId) {
+      try {
+        const convRef = doc(db, 'conversations', convId);
+        const convSnap = await getDoc(convRef);
+        if (!convSnap.exists()) return notify('Conversation not found','error');
+        const c = convSnap.data();
+        const otherId = (c.participants || []).find(pid => pid !== getLocalUserId());
+        let otherData = {};
+        try { const otherSnap = await getDoc(doc(db, 'users', otherId)); if (otherSnap.exists()) otherData = otherSnap.data(); } catch(e){}
+        chatHeaderName.textContent = otherData.name || c.otherName || 'Contact';
+        chatHeaderAvatar.src = otherData.avatarUrl || c.otherAvatar || 'https://randomuser.me/api/portraits/lego/1.jpg';
+        chatHeaderPhone.textContent = otherData.phone || c.otherPhone || '';
+        chatBox.classList.remove('hidden');
+        openTab(null,'messages-tab');
+
+        if (messagesUnsub) messagesUnsub();
+        const messagesRef = collection(db, 'conversations', convId, 'messages');
+        const msgsQuery = query(messagesRef, orderBy('createdAt','asc'));
+        messagesUnsub = onSnapshot(msgsQuery, snap => {
+          chatMessages.innerHTML = '';
+          snap.forEach(d => {
+            const m = d.data();
+            const meId = getLocalUserId();
+            const isMe = (m.from === meId);
+            const msgDiv = document.createElement('div'); msgDiv.className='mb-2';
+            msgDiv.innerHTML = `<div class="${isMe ? 'ml-auto bg-gx-teal text-gx-dark p-2 rounded-lg inline-block' : 'bg-slate-700 p-2 rounded-lg inline-block'}">${escapeHtml(m.text)}</div><div class="text-xs text-slate-400 mt-1">${m.createdAt ? new Date(m.createdAt.seconds*1000).toLocaleString() : ''}</div>`;
+            chatMessages.appendChild(msgDiv);
+          });
+          chatMessages.scrollTop = chatMessages.scrollHeight;
+        }, err => { console.error('messages listen', err); });
+
+        // mark unread 0 for me
+        try {
+          const convData = convSnap.data();
+          const unread = convData.unread || {};
+          unread[getLocalUserId()] = 0;
+          await setDoc(convRef, { unread }, { merge: true });
+        } catch(e){ console.warn(e); }
+        currentConversationId = convId;
+      } catch(e) { console.error(e); notify('Failed to open conversation','error'); }
+    }
+
+    // send message
+    sendChatBtn.addEventListener('click', async () => {
+      const text = chatInput.value.trim();
+      if (!text || !currentConversationId) return;
+      const meId = getLocalUserId();
+      try {
+        const messagesRef = collection(db, 'conversations', currentConversationId, 'messages');
+        await addDoc(messagesRef, { from: meId, text, createdAt: serverTimestamp() });
+        const convRef = doc(db, 'conversations', currentConversationId);
+        const convSnap = await getDoc(convRef);
+        if (convSnap.exists()) {
+          const c = convSnap.data();
+          const unread = c.unread || {};
+          (c.participants || []).forEach(pid => { if (pid !== meId) unread[pid] = (unread[pid]||0) + 1; });
+          await setDoc(convRef, { lastMessage: text, lastUpdated: serverTimestamp(), unread }, { merge: true });
+        }
+        chatInput.value = '';
+      } catch(e) { console.error(e); notify('Failed to send message','error'); }
+    });
+
+    closeChatBtn.addEventListener('click', () => {
+      if (messagesUnsub) messagesUnsub(); messagesUnsub = null; chatBox.classList.add('hidden'); currentConversationId = null;
+    });
+
+    // init
+    (function init(){
+      loadProfileLocalFull();
+      renderHistory();
+      searchInput.addEventListener('input', () => renderListings(listingsCache));
+      // click seller elements delegation
+      document.addEventListener('click', (e) => {
+        if (e.target && e.target.matches && (e.target.matches('.seller-click') || e.target.closest('.seller-click'))) {
+          // handled per-element above
+        }
+      });
+    })();
+
+    // expose openTab globally for the DOM buttons
+    window.openTab = function(evt, tabName) {
+      const tabContents = document.getElementsByClassName("tab-content");
+      for (let i = 0; i < tabContents.length; i++) tabContents[i].classList.remove("active");
+      const tabButtons = document.getElementsByClassName("tab-button");
+      for (let i = 0; i < tabButtons.length; i++) tabButtons[i].classList.remove("active");
+      const el = document.getElementById(tabName);
+      if (el) el.classList.add("active");
+      if (evt && evt.currentTarget) evt.currentTarget.classList.add("active");
+    };
+
+  </script>
+    <script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./service-worker.js')
+    .then(() => console.log('Service Worker Registered'))
+    .catch(err => console.log('SW registration failed:', err));
+}
+</script>
+</body>
+</html>
